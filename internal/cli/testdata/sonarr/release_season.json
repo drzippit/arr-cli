@@ -1,0 +1,647 @@
+[
+    {
+        "guid": "stub-Stub.Series.S01.2160p.UHD.BluRay.x265-STUB-0",
+        "quality": {
+            "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "qualityWeight": 1601,
+        "age": 400,
+        "ageHours": 9600.000270065944,
+        "ageMinutes": 576000.01620398,
+        "size": 62277025792,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Series.S01.2160p.UHD.BluRay.x265-STUB",
+        "fullSeason": true,
+        "sceneSource": false,
+        "seasonNumber": 1,
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "languageWeight": 0,
+        "seriesTitle": "Stub Series",
+        "episodeNumbers": [],
+        "absoluteEpisodeNumbers": [],
+        "mappedSeasonNumber": 1,
+        "mappedEpisodeNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+        ],
+        "mappedAbsoluteEpisodeNumbers": [],
+        "mappedSeriesId": 2,
+        "mappedEpisodeInfo": [
+            {
+                "id": 102,
+                "seasonNumber": 1,
+                "episodeNumber": 1,
+                "title": "Good News About Hell"
+            },
+            {
+                "id": 103,
+                "seasonNumber": 1,
+                "episodeNumber": 2,
+                "title": "Half Loop"
+            },
+            {
+                "id": 104,
+                "seasonNumber": 1,
+                "episodeNumber": 3,
+                "title": "In Perpetuity"
+            },
+            {
+                "id": 105,
+                "seasonNumber": 1,
+                "episodeNumber": 4,
+                "title": "The You You Are"
+            },
+            {
+                "id": 106,
+                "seasonNumber": 1,
+                "episodeNumber": 5,
+                "title": "The Grim Barbarity of Optics and Design"
+            },
+            {
+                "id": 107,
+                "seasonNumber": 1,
+                "episodeNumber": 6,
+                "title": "Hide and Seek"
+            },
+            {
+                "id": 108,
+                "seasonNumber": 1,
+                "episodeNumber": 7,
+                "title": "Defiant Jazz"
+            },
+            {
+                "id": 109,
+                "seasonNumber": 1,
+                "episodeNumber": 8,
+                "title": "What\u2019s for Dinner?"
+            },
+            {
+                "id": 110,
+                "seasonNumber": 1,
+                "episodeNumber": 9,
+                "title": "The We We Are"
+            }
+        ],
+        "approved": false,
+        "temporarilyRejected": false,
+        "rejected": true,
+        "tvdbId": 371980,
+        "tvRageId": 0,
+        "rejections": [
+            "Bluray-2160p is not wanted in profile"
+        ],
+        "publishDate": "2025-11-01T21:45:13Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Series.S01.2160p.UHD.BluRay.x265-STUB.nzb",
+        "episodeRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 0,
+        "customFormats": [],
+        "customFormatScore": 0,
+        "protocol": "usenet",
+        "indexerFlags": 0,
+        "isDaily": false,
+        "isAbsoluteNumbering": false,
+        "isPossibleSpecialEpisode": false,
+        "special": false
+    },
+    {
+        "guid": "stub-Stub.Series.S01.1080p.BluRay.x264-STUB-1",
+        "quality": {
+            "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "qualityWeight": 1201,
+        "age": 30,
+        "ageHours": 720.0002700872777,
+        "ageMinutes": 43200.01620523833,
+        "size": 12884901888,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Series.S01.1080p.BluRay.x264-STUB",
+        "fullSeason": true,
+        "sceneSource": false,
+        "seasonNumber": 1,
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "languageWeight": 0,
+        "seriesTitle": "Stub Series",
+        "episodeNumbers": [],
+        "absoluteEpisodeNumbers": [],
+        "mappedSeasonNumber": 1,
+        "mappedEpisodeNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+        ],
+        "mappedAbsoluteEpisodeNumbers": [],
+        "mappedSeriesId": 2,
+        "mappedEpisodeInfo": [
+            {
+                "id": 102,
+                "seasonNumber": 1,
+                "episodeNumber": 1,
+                "title": "Good News About Hell"
+            },
+            {
+                "id": 103,
+                "seasonNumber": 1,
+                "episodeNumber": 2,
+                "title": "Half Loop"
+            },
+            {
+                "id": 104,
+                "seasonNumber": 1,
+                "episodeNumber": 3,
+                "title": "In Perpetuity"
+            },
+            {
+                "id": 105,
+                "seasonNumber": 1,
+                "episodeNumber": 4,
+                "title": "The You You Are"
+            },
+            {
+                "id": 106,
+                "seasonNumber": 1,
+                "episodeNumber": 5,
+                "title": "The Grim Barbarity of Optics and Design"
+            },
+            {
+                "id": 107,
+                "seasonNumber": 1,
+                "episodeNumber": 6,
+                "title": "Hide and Seek"
+            },
+            {
+                "id": 108,
+                "seasonNumber": 1,
+                "episodeNumber": 7,
+                "title": "Defiant Jazz"
+            },
+            {
+                "id": 109,
+                "seasonNumber": 1,
+                "episodeNumber": 8,
+                "title": "What\u2019s for Dinner?"
+            },
+            {
+                "id": 110,
+                "seasonNumber": 1,
+                "episodeNumber": 9,
+                "title": "The We We Are"
+            }
+        ],
+        "approved": true,
+        "temporarilyRejected": false,
+        "rejected": false,
+        "tvdbId": 371980,
+        "tvRageId": 0,
+        "rejections": [],
+        "publishDate": "2026-11-06T21:45:13Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Series.S01.1080p.BluRay.x264-STUB.nzb",
+        "episodeRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 1,
+        "customFormats": [],
+        "customFormatScore": 0,
+        "protocol": "usenet",
+        "indexerFlags": 0,
+        "isDaily": false,
+        "isAbsoluteNumbering": false,
+        "isPossibleSpecialEpisode": false,
+        "special": false
+    },
+    {
+        "guid": "stub-Stub.Series.S01.1080p.WEB-DL.DD5.1.H.264-STUB-2",
+        "quality": {
+            "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "web",
+                "resolution": 1080
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "qualityWeight": 1101,
+        "age": 0,
+        "ageHours": 5.000270089555555,
+        "ageMinutes": 300.016205375,
+        "size": 6442450944,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Series.S01.1080p.WEB-DL.DD5.1.H.264-STUB",
+        "fullSeason": true,
+        "sceneSource": false,
+        "seasonNumber": 1,
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "languageWeight": 0,
+        "seriesTitle": "Stub Series",
+        "episodeNumbers": [],
+        "absoluteEpisodeNumbers": [],
+        "mappedSeasonNumber": 1,
+        "mappedEpisodeNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+        ],
+        "mappedAbsoluteEpisodeNumbers": [],
+        "mappedSeriesId": 2,
+        "mappedEpisodeInfo": [
+            {
+                "id": 102,
+                "seasonNumber": 1,
+                "episodeNumber": 1,
+                "title": "Good News About Hell"
+            },
+            {
+                "id": 103,
+                "seasonNumber": 1,
+                "episodeNumber": 2,
+                "title": "Half Loop"
+            },
+            {
+                "id": 104,
+                "seasonNumber": 1,
+                "episodeNumber": 3,
+                "title": "In Perpetuity"
+            },
+            {
+                "id": 105,
+                "seasonNumber": 1,
+                "episodeNumber": 4,
+                "title": "The You You Are"
+            },
+            {
+                "id": 106,
+                "seasonNumber": 1,
+                "episodeNumber": 5,
+                "title": "The Grim Barbarity of Optics and Design"
+            },
+            {
+                "id": 107,
+                "seasonNumber": 1,
+                "episodeNumber": 6,
+                "title": "Hide and Seek"
+            },
+            {
+                "id": 108,
+                "seasonNumber": 1,
+                "episodeNumber": 7,
+                "title": "Defiant Jazz"
+            },
+            {
+                "id": 109,
+                "seasonNumber": 1,
+                "episodeNumber": 8,
+                "title": "What\u2019s for Dinner?"
+            },
+            {
+                "id": 110,
+                "seasonNumber": 1,
+                "episodeNumber": 9,
+                "title": "The We We Are"
+            }
+        ],
+        "approved": true,
+        "temporarilyRejected": false,
+        "rejected": false,
+        "tvdbId": 371980,
+        "tvRageId": 0,
+        "rejections": [],
+        "publishDate": "2026-12-06T16:45:13Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Series.S01.1080p.WEB-DL.DD5.1.H.264-STUB.nzb",
+        "episodeRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 2,
+        "customFormats": [],
+        "customFormatScore": 0,
+        "protocol": "usenet",
+        "indexerFlags": 0,
+        "isDaily": false,
+        "isAbsoluteNumbering": false,
+        "isPossibleSpecialEpisode": false,
+        "special": false
+    },
+    {
+        "guid": "stub-Stub.Series.S01.1080p.WEB-DL.DD5.1.H.264.SAMPLE-STUB-4",
+        "quality": {
+            "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "web",
+                "resolution": 1080
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "qualityWeight": 1101,
+        "age": 10,
+        "ageHours": 240.0002700918611,
+        "ageMinutes": 14400.016205513333,
+        "size": 1048576,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Series.S01.1080p.WEB-DL.DD5.1.H.264.SAMPLE-STUB",
+        "fullSeason": true,
+        "sceneSource": false,
+        "seasonNumber": 1,
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "languageWeight": 0,
+        "seriesTitle": "Stub Series",
+        "episodeNumbers": [],
+        "absoluteEpisodeNumbers": [],
+        "mappedSeasonNumber": 1,
+        "mappedEpisodeNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+        ],
+        "mappedAbsoluteEpisodeNumbers": [],
+        "mappedSeriesId": 2,
+        "mappedEpisodeInfo": [
+            {
+                "id": 102,
+                "seasonNumber": 1,
+                "episodeNumber": 1,
+                "title": "Good News About Hell"
+            },
+            {
+                "id": 103,
+                "seasonNumber": 1,
+                "episodeNumber": 2,
+                "title": "Half Loop"
+            },
+            {
+                "id": 104,
+                "seasonNumber": 1,
+                "episodeNumber": 3,
+                "title": "In Perpetuity"
+            },
+            {
+                "id": 105,
+                "seasonNumber": 1,
+                "episodeNumber": 4,
+                "title": "The You You Are"
+            },
+            {
+                "id": 106,
+                "seasonNumber": 1,
+                "episodeNumber": 5,
+                "title": "The Grim Barbarity of Optics and Design"
+            },
+            {
+                "id": 107,
+                "seasonNumber": 1,
+                "episodeNumber": 6,
+                "title": "Hide and Seek"
+            },
+            {
+                "id": 108,
+                "seasonNumber": 1,
+                "episodeNumber": 7,
+                "title": "Defiant Jazz"
+            },
+            {
+                "id": 109,
+                "seasonNumber": 1,
+                "episodeNumber": 8,
+                "title": "What\u2019s for Dinner?"
+            },
+            {
+                "id": 110,
+                "seasonNumber": 1,
+                "episodeNumber": 9,
+                "title": "The We We Are"
+            }
+        ],
+        "approved": false,
+        "temporarilyRejected": false,
+        "rejected": true,
+        "tvdbId": 371980,
+        "tvRageId": 0,
+        "rejections": [
+            "1.0 MB is smaller than minimum allowed 1.7 GB (for 9x 435min)",
+            "Sample"
+        ],
+        "publishDate": "2026-11-26T21:45:13Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Series.S01.1080p.WEB-DL.DD5.1.H.264.SAMPLE-STUB.nzb",
+        "episodeRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 3,
+        "customFormats": [],
+        "customFormatScore": 0,
+        "protocol": "usenet",
+        "indexerFlags": 0,
+        "isDaily": false,
+        "isAbsoluteNumbering": false,
+        "isPossibleSpecialEpisode": false,
+        "special": false
+    },
+    {
+        "guid": "stub-Stub.Series.S01.720p.WEB-DL.DD5.1.H.264-STUB-3",
+        "quality": {
+            "quality": {
+                "id": 5,
+                "name": "WEBDL-720p",
+                "source": "web",
+                "resolution": 720
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "qualityWeight": 901,
+        "age": 2,
+        "ageHours": 48.00027010086111,
+        "ageMinutes": 2880.0162060816665,
+        "size": 3221225472,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Series.S01.720p.WEB-DL.DD5.1.H.264-STUB",
+        "fullSeason": true,
+        "sceneSource": false,
+        "seasonNumber": 1,
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "languageWeight": 0,
+        "seriesTitle": "Stub Series",
+        "episodeNumbers": [],
+        "absoluteEpisodeNumbers": [],
+        "mappedSeasonNumber": 1,
+        "mappedEpisodeNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+        ],
+        "mappedAbsoluteEpisodeNumbers": [],
+        "mappedSeriesId": 2,
+        "mappedEpisodeInfo": [
+            {
+                "id": 102,
+                "seasonNumber": 1,
+                "episodeNumber": 1,
+                "title": "Good News About Hell"
+            },
+            {
+                "id": 103,
+                "seasonNumber": 1,
+                "episodeNumber": 2,
+                "title": "Half Loop"
+            },
+            {
+                "id": 104,
+                "seasonNumber": 1,
+                "episodeNumber": 3,
+                "title": "In Perpetuity"
+            },
+            {
+                "id": 105,
+                "seasonNumber": 1,
+                "episodeNumber": 4,
+                "title": "The You You Are"
+            },
+            {
+                "id": 106,
+                "seasonNumber": 1,
+                "episodeNumber": 5,
+                "title": "The Grim Barbarity of Optics and Design"
+            },
+            {
+                "id": 107,
+                "seasonNumber": 1,
+                "episodeNumber": 6,
+                "title": "Hide and Seek"
+            },
+            {
+                "id": 108,
+                "seasonNumber": 1,
+                "episodeNumber": 7,
+                "title": "Defiant Jazz"
+            },
+            {
+                "id": 109,
+                "seasonNumber": 1,
+                "episodeNumber": 8,
+                "title": "What\u2019s for Dinner?"
+            },
+            {
+                "id": 110,
+                "seasonNumber": 1,
+                "episodeNumber": 9,
+                "title": "The We We Are"
+            }
+        ],
+        "approved": true,
+        "temporarilyRejected": false,
+        "rejected": false,
+        "tvdbId": 371980,
+        "tvRageId": 0,
+        "rejections": [],
+        "publishDate": "2026-12-04T21:45:13Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Series.S01.720p.WEB-DL.DD5.1.H.264-STUB.nzb",
+        "episodeRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 4,
+        "customFormats": [],
+        "customFormatScore": 0,
+        "protocol": "usenet",
+        "indexerFlags": 0,
+        "isDaily": false,
+        "isAbsoluteNumbering": false,
+        "isPossibleSpecialEpisode": false,
+        "special": false
+    }
+]
