@@ -1,6 +1,8 @@
 # Vets and tests arr on every PR to main and every push to main, so each PR
-# shows its result and the merged result is tested too. The integration tests
-# run in the Release workflow, and by hand with make integration.
+# shows its result and the merged result is tested too. The integration job
+# runs arr against real Sonarr, Radarr and SABnzbd in Docker
+# (docs/integration-tests.md), so a broken or flaky integration test shows up
+# on the PR rather than when a tag's Release workflow runs it.
 name: CI
 
 on:
@@ -27,3 +29,15 @@ jobs:
 
       - name: Test
         run: go test ./...
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Integration tests
+        run: make integration

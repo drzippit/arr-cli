@@ -16,6 +16,19 @@ Pass extra `go test` flags through `TESTFLAGS`, as in `make integration TESTFLAG
 
 Ctrl-C stops the tests and still removes the containers, and each run first removes any containers an earlier run left behind. The containers have a fixed Compose project name, so run one `make integration` at a time on a machine.
 
+## Trying arr by hand
+
+To run arr yourself against the same Instances, without your own config:
+
+```
+make integration-up
+eval "$(make -s integration-env)"     # fish: make -s integration-env | source
+arr status
+make integration-down
+```
+
+`integration-env` writes `integration/arr-config.toml`, naming the Instances `sonarr`, `radarr` and `sab`, and prints the exports that point `ARR_CLI_CONFIG` at it, along with the `ARR_IT_…` variables the tests read. A single `go test -tags integration -run …` then runs against the same Instances. Unlike `make integration`, nothing is removed between runs, so a test that adds a Title fails on a second run until `make integration-down`.
+
 ## The Instances
 
 - Each image is pinned to an exact release in `integration/compose.yaml`. To test against a newer release, change the tag, run `make integration`, and commit both together. Tests check the major and minor version (" 4.0.", " 7.0.", "5.1."), so a patch release needs no test change, but a new minor or major release means updating those checks too.
@@ -50,6 +63,10 @@ Helpers in `integration_test.go`:
 - `addNZB(t, inst, name, priority)` uploads a small NZB to SABnzbd under `name` and returns its `nzo_id`.
 - `ensureRootFolder(t, inst, "/movies")` makes a folder a root folder of the Instance unless it already is; `add` needs one.
 - `ensureStubIndexer(t, inst)` adds `newznab-stub` as an indexer of a Sonarr or Radarr Instance unless it already is one; `releases` needs one.
+- `waitForCommands(t, inst)` waits until the Instance has no command queued or running, such as the refresh that adding a Title starts.
+- `ensureSabnzbdDownloadClient(t, inst)` makes the SABnzbd Instance a Download Client of a Sonarr or Radarr Instance, so a Grab has somewhere to go.
 - `apiSend(t, inst, method, path, body)` sends JSON to an Instance's API, for setting up what arr itself does not change.
+
+An App keeps working in the background after some changes, and a test must wait for that work rather than race it. Adding a Title starts a refresh that saves the Title when it ends, undoing a change made in between, so a test that changes a Title right after adding it calls `waitForCommands(t, inst)` first. Removing a Title with `--exclude` adds the exclusion a moment later, so the test polls for it.
 
 A test that changes an Instance keeps every step that depends on that change in one test, in order: `TestIntegrationAddThenListMovie` adds The Matrix, lists it, and checks a second add is refused. The `search` and `add` tests go through the App to its metadata service, so they need the internet and fail while that service is down; re-run the Release workflow once it is back.
