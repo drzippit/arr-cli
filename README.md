@@ -10,7 +10,7 @@
 
 **Run your self-hosted \*arr media stack from the terminal.**
 
-`arr` talks to every Sonarr, Radarr and SABnzbd you run at once. Check that they're all healthy, watch what's downloading and see what's due this month, search your Libraries, add new Series and Movies, and change or hunt for many of them at once, without opening a single web UI. Every command prints a readable table in a terminal and clean JSON for scripts.
+`arr` talks to every Sonarr, Radarr and SABnzbd you run at once. Check that they're all healthy, watch what's downloading and see what's due this month, search your Libraries, add new Series and Movies, and change, hunt for or remove many of them at once, without opening a single web UI. Every command prints a readable table in a terminal and clean JSON for scripts.
 
 ```
 $ arr status
@@ -29,9 +29,9 @@ $ arr status
 - **Downloads in one place.** `arr queue` shows each Download once, with the Title Sonarr or Radarr grabbed it for and SABnzbd's live progress; `--watch` keeps it on screen. `arr history` shows what SABnzbd finished or failed.
 - **One Instance by name.** `arr sonarr-4k queue` works on just that one, so a command that changes something always names what it changes.
 - **Add Series and Movies.** Search, pick a Candidate, and add it with your usual quality profile and root folder, interactively or fully from a script.
-- **Many Titles at once.** Filter a Library by `--missing`, `--unmonitored`, `--quality` or `--status`, then `edit` their monitoring or quality profile, or `hunt` for Releases of them, with a preview, a picker and a confirm before anything changes.
+- **Many Titles at once.** Filter a Library by `--missing`, `--unmonitored`, `--quality` or `--status`, then `edit` their monitoring or quality profile, `hunt` for Releases of them, or `remove` them, with a preview, a picker and a confirm before anything changes.
 - **A month at a glance.** `arr calendar` draws the episodes and Movie releases due this month as a grid in your terminal.
-- **Made for scripts too.** `--json` on every command, `--plain` lists, IDs on stdin for `edit` and `hunt`, no prompts when there's no terminal, and a non-zero exit code when an Instance can't be reached.
+- **Made for scripts too.** `--json` on every command, `--plain` lists, IDs on stdin for `edit`, `hunt` and `remove`, no prompts when there's no terminal, and a non-zero exit code when an Instance can't be reached.
 - **Shell completion** for fish, zsh and bash, including the names of your Instances.
 
 ## Install
@@ -83,7 +83,7 @@ go build -o arr ./cmd/arr
    arr status
    ```
 
-3. **Explore:** `arr queue`, `arr calendar`, `arr list --missing`, and `arr <instance> --help` for what one Instance can do, such as `edit` and `hunt`.
+3. **Explore:** `arr queue`, `arr calendar`, `arr list --missing`, and `arr <instance> --help` for what one Instance can do, such as `edit`, `hunt` and `remove`.
 
 ## Configuration
 
@@ -147,13 +147,14 @@ arr radarr-4k status    # just radarr-4k
 | `arr <instance> search <query>` | Series or Movies that could be added to that Instance, marking those already in its Library. |
 | `arr <instance> edit [query]` | Change many Titles at once: `--set-monitored=true\|false` and `--set-quality <profile>`. The query and `list`'s filters choose which. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> hunt [query]` | Ask Sonarr or Radarr to look through its indexers for Releases of many Titles at once, as its own search button does. Unlike `search`, which finds Titles to add, `hunt` looks for something to download. See [Changing many Titles](#changing-many-titles). |
+| `arr <instance> remove [query]` | Remove many Titles from the Library at once, keeping their files on disk. See [Changing many Titles](#changing-many-titles). |
 | `arr <sonarr> add [query]` | Add a Series. See [Adding Titles](#adding-titles). |
 | `arr <radarr> add [query]` | Add a Movie. See [Adding Titles](#adding-titles). |
 | `arr config add` | Add an Instance to the config, after checking `arr` can reach it. |
 | `arr config list` | The Instances in the config, with API keys hidden. |
 | `arr completion <shell>` | A completion script for fish, zsh or bash. |
 
-`calendar`, `list`, `search`, `add`, `edit` and `hunt` are about Titles, so they leave SABnzbd out, and a SABnzbd Instance has only `status`, `queue` and `history`. `history` covers SABnzbd only.
+`calendar`, `list`, `search`, `add`, `edit`, `hunt` and `remove` are about Titles, so they leave SABnzbd out, and a SABnzbd Instance has only `status`, `queue` and `history`. `history` covers SABnzbd only.
 
 Every command takes `--json` to print JSON instead of a table, and `--help` for its flags.
 
@@ -177,11 +178,12 @@ arr sonarr list --missing --status ended          # preview: ended Series with e
 arr sonarr edit --missing --status ended --set-monitored=false
 arr radarr edit --quality HD-1080p --set-quality Ultra-HD --dry-run
 arr radarr hunt --missing                          # look for Releases of every Missing Movie
+arr radarr remove --unmonitored --status released  # take unmonitored Movies out of the Library
 ```
 
 `edit` makes its Selection with the same query and filters as `list`, and changes it in one request to the App. `--set-monitored` sets only the Series' or Movie's own flag; a Series' episodes keep theirs. Then it prints each Title with what changed.
 
-Both `edit` and `hunt` guard against changing more than you meant to (see [ADR 0006](docs/adr/0006-bulk-commands-guard-their-selection.md)):
+`edit`, `hunt` and `remove` guard against changing more than you meant to (see [ADR 0006](docs/adr/0006-bulk-commands-guard-their-selection.md)):
 
 - In a terminal they first list the Titles they matched, all ticked, so you can untick any to leave out, then say what they will do and ask. From a script they refuse unless you pass `--yes`, or `--dry-run`, which shows the plan and changes nothing.
 - With no query and no filter they would act on the whole Library, so you have to pass `--all` for that.
@@ -197,12 +199,14 @@ arr sonarr list --json --monitored | jq '[.[] | select(.seasons > 5)]' | arr son
 
 `hunt` makes its Selection the same way and asks the App to Hunt each Title, as its own search button does: one command per Series in Sonarr, one for all the Movies in Radarr. Each Title's Hunt counts against your indexers' API limits, so a Hunt over more than 25 Titles is refused unless you pass `--max <n>` or `--all`; `--dry-run` previews it anyway. Its HUNT column (`hunt` in `--json`) says whether the App took each one. If some failed, `hunt` still tries the rest, names the failures on stderr, and exits 1.
 
+`remove` makes its Selection the same way and Removes it from the Library in one request to the App. The Titles' files stay on disk. Its ON DISK column (`filesDeleted` in `--json`) says what happened to them, and `excluded` in `--json` says whether the App was told to keep its import lists from adding them back.
+
 ### In scripts
 
 - `--json` prints the same records as the table, for `jq` and friends.
 - `arr list --plain` prints one Title per line.
-- Pickers and prompts only appear when both stdin and stdout are a terminal. `edit` and `hunt` then refuse unless you pass `--yes`, or `--dry-run` to see what they would do.
-- `edit -` and `hunt -` read their Titles' IDs from stdin: one per line, or `arr list --json` output.
+- Pickers and prompts only appear when both stdin and stdout are a terminal. `edit`, `hunt` and `remove` then refuse unless you pass `--yes`, or `--dry-run` to see what they would do.
+- `edit -`, `hunt -` and `remove -` read their Titles' IDs from stdin: one per line, or `arr list --json` output.
 - A command across several Instances still shows what the reachable ones said, reports each one that failed on stderr, and exits non-zero. Warnings an Instance reports about itself don't change the exit code.
 
 ```sh
@@ -221,7 +225,7 @@ Completion offers the top-level commands and your Instance names (`arr ra<TAB>`)
 
 ## Supported App versions
 
-`arr` supports **Sonarr 4 and later** and **Radarr 5 and later**, the current major versions, and **SABnzbd 4 and later**: `arr` only reads from SABnzbd, and versions 4 and 5 answer it alike. `arr status` marks an older Instance as unsupported, and commands that change an Instance, such as `add`, `edit` and `hunt`, refuse to run against one. See [ADR 0003](docs/adr/0003-current-major-app-versions-only.md).
+`arr` supports **Sonarr 4 and later** and **Radarr 5 and later**, the current major versions, and **SABnzbd 4 and later**: `arr` only reads from SABnzbd, and versions 4 and 5 answer it alike. `arr status` marks an older Instance as unsupported, and commands that change an Instance, such as `add`, `edit`, `hunt` and `remove`, refuse to run against one. See [ADR 0003](docs/adr/0003-current-major-app-versions-only.md).
 
 ## Versioning
 

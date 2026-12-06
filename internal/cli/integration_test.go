@@ -612,3 +612,29 @@ func TestIntegrationHuntIsTakenByTheApp(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegrationRemoveTakesTitlesOutOfTheLibrary(t *testing.T) {
+	cases := []struct {
+		app, key string
+		id       int
+	}{
+		{"radarr", "tmdbId", 949},   // Heat
+		{"sonarr", "tvdbId", 72173}, // Arrested Development
+	}
+	for _, c := range cases {
+		t.Run(c.app, func(t *testing.T) {
+			inst := realInstanceFor(t, c.app)
+			useConfig(t, inst)
+			title := addTitle(t, inst, c.id, "Any")
+
+			recs := records(t, c.app, "remove", title, "--yes", "--json")
+
+			if len(recs) != 1 || recs[0][c.key] != float64(c.id) || recs[0]["filesDeleted"] != false {
+				t.Errorf("want the Title removed, keeping its files, got %v", recs)
+			}
+			if listed(t, c.key, c.id, c.app, "list", "--json") {
+				t.Errorf("after remove, list should not show %s", title)
+			}
+		})
+	}
+}
