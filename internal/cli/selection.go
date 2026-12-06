@@ -357,6 +357,9 @@ type bulkAction struct {
 	// question is the yes/no question about acting on titles, the ones left
 	// after the picker.
 	question func(titles []libraryRecord) string
+	// confirm, when set, asks in place of question. refusal says what the
+	// command would do, for refusing a script without --yes.
+	confirm func(titles []libraryRecord, refusal string) error
 	// check, when set, says why the matched Titles cannot be acted on, as
 	// hunt's cap does. A dry run skips it.
 	check func(titles []libraryRecord) error
@@ -394,7 +397,12 @@ func (g selectionGuard) settle(cmd *cobra.Command, inst config.Instance, titles 
 		return nil, a.render(nil)
 	}
 	refusal := fmt.Sprintf("this would %s %s", a.verb, countTitles(inst.App, len(titles)))
-	if err := g.confirm(cmd, a.question(titles), refusal); err != nil {
+	if a.confirm != nil {
+		err = a.confirm(titles, refusal)
+	} else {
+		err = g.confirm(cmd, a.question(titles), refusal)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return titles, nil

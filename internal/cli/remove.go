@@ -48,8 +48,8 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 					}
 					return r.displayTitle() + " · " + size
 				},
-				question: func(titles []libraryRecord) string {
-					return removeQuestion(inst, len(titles), removal, sizeOnDisk(titles))
+				confirm: func(titles []libraryRecord, refusal string) error {
+					return confirmRemoval(cmd, guard, inst, titles, &removal, refusal)
 				},
 				render: func(titles []libraryRecord) error {
 					return renderRemovals(w, removeRecords(titles, removal), flags.json)
@@ -77,18 +77,59 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	return cmd
 }
 
-// removeQuestion asks whether to Remove n Titles from inst as removal says,
-// as in "Remove 2 Movies from radarr, delete their files (8.0 GB) and exclude
-// them from import lists?". size is what their files take on disk.
-func removeQuestion(inst config.Instance, n int, removal arrapi.Removal, size int64) string {
-	files := "keeping their files"
-	if removal.DeleteFiles {
-		files = fmt.Sprintf("delete their files (%s)", formatSize(size))
+// confirmRemoval asks the person at the terminal whether to Remove titles
+// from inst, and whether to delete their files too, unless --yes was given
+// (ADR 0006). Deleting files always needs its own yes, with No to start
+// with, so pressing Return through every prompt cancels. Choosing to delete
+// sets removal.DeleteFiles.
+func confirmRemoval(cmd *cobra.Command, guard selectionGuard, inst config.Instance, titles []libraryRecord, removal *arrapi.Removal, refusal string) error {
+	if guard.yes {
+		return nil
 	}
+	size := formatSize(sizeOnDisk(titles))
+	if size == "-" {
+		size = "nothing on disk"
+	}
+	what := countTitles(inst.App, len(titles))
+	them := "them"
+	if len(titles) == 1 {
+		them = "it"
+	}
+	excluded := ""
 	if removal.Exclude {
-		files += " and exclude them from import lists"
+		excluded = " and exclude " + them + " from import lists"
 	}
-	return fmt.Sprintf("Remove %s from %s, %s?", countTitles(inst.App, n), inst.Name, files)
+	if removal.DeleteFiles {
+		its := "their"
+		if len(titles) == 1 {
+			its = "its"
+		}
+		return guard.confirm(cmd, fmt.Sprintf("This deletes %s from disk and cannot be undone. Remove %s from %s, delete %s files%s?",
+			size, what, inst.Name, its, excluded), refusal)
+	}
+	choose := newChooser(cmd.InOrStdin(), cmd.OutOrStdout())
+	if choose == nil {
+		return fmt.Errorf("%s; from a script pass --yes, or --dry-run to see it first", refusal)
+	}
+	const keep, del, cancel = 0, 1, 2
+	choice, err := choose(fmt.Sprintf("Remove %s from %s%s?", what, inst.Name, excluded), []string{
+		keep:   "Remove, keep files on disk",
+		del:    fmt.Sprintf("Remove and delete files on disk (%s)", size),
+		cancel: "Cancel",
+	}, cancel)
+	switch {
+	case err != nil:
+		return err
+	case choice == keep:
+		return nil
+	case choice == cancel:
+		return errCancelled
+	}
+	if err := guard.confirm(cmd, fmt.Sprintf("This deletes %s from disk and cannot be undone. Delete?", size), refusal); err != nil {
+		return err
+	}
+	removal.DeleteFiles = true
+	return nil
 }
 
 // sizeOnDisk is what the files of titles take on disk together.
