@@ -463,3 +463,51 @@ func TestReleasesOfAnEpisodeSayWhichEpisodeWhenThereAreNone(t *testing.T) {
 		t.Errorf("exit code %d, stderr %q", code, stderr)
 	}
 }
+
+func TestReleaseCommandsHelpSpeaksOfSeasonsOnlyForSonarr(t *testing.T) {
+	cases := []struct {
+		app, command string
+		want, never  []string
+	}{
+		{"radarr", "releases", []string{"releases title [flags]", "one Movie", "arr radarr releases heat --sort size"},
+			[]string{"S02E07", "--season", "--episode", "Series", "-1"}},
+		{"radarr", "grab", []string{"grab (title | -) [flags]", "arr radarr releases heat --json | jq '.[0]' | arr radarr grab -"},
+			[]string{"S02E07", "--season", "--episode", "Series", "-1"}},
+		{"sonarr", "releases", []string{"releases title [S02E07] [flags]", "one season or episode of a Series", "--season int", "--episode int", "arr sonarr releases severance S02E07"},
+			[]string{"Movie", "(default -1)"}},
+		{"sonarr", "grab", []string{"grab (title [S02E07] | -) [flags]", "--season int", "arr sonarr grab severance S02"},
+			[]string{"Movie", "(default -1)"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.app+" "+tc.command, func(t *testing.T) {
+			useConfig(t, instanceDef{tc.app, tc.app, "http://127.0.0.1:1", testAPIKey})
+
+			out, stderr, code := run(t, tc.app, tc.command, "--help")
+
+			if code != 0 {
+				t.Fatalf("exit code %d, stderr: %s", code, stderr)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("help missing %q:\n%s", w, out)
+				}
+			}
+			for _, n := range tc.never {
+				if strings.Contains(out, n) {
+					t.Errorf("help mentions %q:\n%s", n, out)
+				}
+			}
+		})
+	}
+}
+
+func TestReleasesOfAMovieRefuseSeasonFlags(t *testing.T) {
+	srv, searches := fakeMediaAppForReleases(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+
+	_, stderr, code := run(t, "radarr", "releases", "matrix", "--season", "1")
+
+	if code != 1 || !strings.Contains(stderr, "unknown flag: --season") || len(*searches) != 0 {
+		t.Errorf("exit code %d, %d searches, stderr %q", code, len(*searches), stderr)
+	}
+}
