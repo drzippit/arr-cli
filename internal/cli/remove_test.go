@@ -176,3 +176,57 @@ func TestRemoveRefusesRadarrOlderThanSupported(t *testing.T) {
 		t.Errorf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
 	}
 }
+
+func TestRemoveDeletesFilesAndExcludesOnlyWhenAsked(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "sonarr", nil)
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	out, stderr, code := run(t, "sonarr", "remove", "shōgun", "--delete-files", "--exclude", "--yes", "--json")
+
+	if code != 0 {
+		t.Fatalf("exit code %d, stderr: %s", code, stderr)
+	}
+	if len(*removes) != 1 {
+		t.Fatalf("want one request, got %d", len(*removes))
+	}
+	r := (*removes)[0]
+	if r.DeleteFiles == nil || !*r.DeleteFiles || r.AddImportListExclusion == nil || !*r.AddImportListExclusion {
+		t.Errorf("want deleteFiles and addImportListExclusion sent, got %+v", r)
+	}
+	var recs []map[string]any
+	if err := json.Unmarshal([]byte(out), &recs); err != nil || len(recs) != 1 ||
+		recs[0]["filesDeleted"] != true || recs[0]["excluded"] != true {
+		t.Errorf("want filesDeleted and excluded true: %v\n%s", err, out)
+	}
+}
+
+func TestRemoveExcludesMoviesWithRadarrsOwnField(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+
+	out, stderr, code := run(t, "radarr", "remove", "matrix", "--exclude", "--yes")
+
+	if code != 0 || len(*removes) != 1 {
+		t.Fatalf("exit code %d, %d removes, stderr: %s", code, len(*removes), stderr)
+	}
+	r := (*removes)[0]
+	if r.AddImportExclusion == nil || !*r.AddImportExclusion || r.DeleteFiles == nil || *r.DeleteFiles {
+		t.Errorf("want addImportExclusion sent and files kept, got %+v", r)
+	}
+	if !strings.Contains(out, "kept") {
+		t.Errorf("want the files shown as kept:\n%s", out)
+	}
+}
+
+func TestRemoveInATerminalNamesDeletingAndExcludingInItsQuestion(t *testing.T) {
+	srv, _ := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	var asked string
+	cli.SetConfirm(t, func(q string) (bool, error) { asked = q; return false, nil })
+
+	run(t, "radarr", "remove", "--monitored", "--delete-files", "--exclude")
+
+	if asked != "Remove 2 Movies from radarr, delete their files (8.0 GiB) and exclude them from import lists?" {
+		t.Errorf("asked %q", asked)
+	}
+}

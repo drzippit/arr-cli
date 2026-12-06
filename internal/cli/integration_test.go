@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -637,4 +638,58 @@ func TestIntegrationRemoveTakesTitlesOutOfTheLibrary(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestIntegrationRemoveWithDeleteFilesAndExcludeAddsAnExclusion(t *testing.T) {
+	cases := []struct {
+		app, key, exclusions string
+		id                   int
+	}{
+		{"radarr", "tmdbId", "exclusions", 680},            // Pulp Fiction
+		{"sonarr", "tvdbId", "importlistexclusion", 75760}, // How I Met Your Mother
+	}
+	for _, c := range cases {
+		t.Run(c.app, func(t *testing.T) {
+			inst := realInstanceFor(t, c.app)
+			useConfig(t, inst)
+			title := addTitle(t, inst, c.id, "Any")
+
+			recs := records(t, c.app, "remove", title, "--delete-files", "--exclude", "--yes", "--json")
+
+			if len(recs) != 1 || recs[0]["filesDeleted"] != true || recs[0]["excluded"] != true {
+				t.Errorf("want the Title removed with its files and excluded, got %v", recs)
+			}
+			if listed(t, c.key, c.id, c.app, "list", "--json") {
+				t.Errorf("after remove, list should not show %s", title)
+			}
+			var excluded []map[string]any
+			if err := json.Unmarshal(apiGet(t, inst, c.exclusions), &excluded); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.ContainsFunc(excluded, func(e map[string]any) bool { return e[c.key] == float64(c.id) }) {
+				t.Errorf("want an Import List Exclusion for %s, got %v", title, excluded)
+			}
+		})
+	}
+}
+
+// apiGet GETs path from inst's API and returns the body, failing the test
+// unless the App answers 200 OK.
+func apiGet(t *testing.T, inst instanceDef, path string) []byte {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, inst.url+"/api/v3/"+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Api-Key", inst.key)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s on %s: %s %v\n%s", path, inst.name, resp.Status, err, body)
+	}
+	return body
 }
