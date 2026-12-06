@@ -25,10 +25,10 @@ func newGrabCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 		yes    bool
 	)
 	cmd := &cobra.Command{
-		Use:     "grab (title" + episodeUsage(inst.App) + " | -)",
-		Short:   "Grab one Release you choose, even one the App would reject",
-		Example: grabExample(inst),
-		Args:    cobra.MinimumNArgs(1),
+		Use:               "grab ([title" + episodeUsage(inst.App) + "] | -)",
+		Short:             "Grab one Release you choose, even one the App would reject",
+		Example:           grabExample(inst),
+		ValidArgsFunction: completeTitles(inst),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 || args[0] != "-" {
 				return grabPicked(cmd, inst, args, search, yes, flags)
@@ -60,7 +60,8 @@ func grabExample(inst config.Instance) string {
 	if inst.App == config.Sonarr {
 		title, part = "severance", " S02"
 	}
-	return fmt.Sprintf("  arr %[1]s grab %[2]s%[3]s                  # pick one in a terminal\n"+
+	return fmt.Sprintf("  arr %[1]s grab                       # pick the Title too\n"+
+		"  arr %[1]s grab %[2]s%[3]s                  # pick one in a terminal\n"+
 		"  arr %[1]s releases %[2]s%[3]s --json | jq '.[0]' | arr %[1]s grab -", inst.Name, title, part)
 }
 
@@ -70,8 +71,12 @@ func grabExample(inst config.Instance) string {
 func grabPicked(cmd *cobra.Command, inst config.Instance, args []string, search releaseSearch, yes bool, flags *globalFlags) error {
 	pick := newReleasePicker(cmd.InOrStdin(), cmd.OutOrStdout())
 	if pick == nil {
+		title := strings.Join(args, " ")
+		if title == "" {
+			title = "<title>"
+		}
 		return fmt.Errorf("grab picks a Release in a terminal; from a script, pipe one Release from arr %s releases %s --json into arr %s grab -",
-			inst.Name, strings.Join(args, " "), inst.Name)
+			inst.Name, title, inst.Name)
 	}
 	if err := search.check(cmd); err != nil {
 		return err

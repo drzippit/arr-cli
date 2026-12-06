@@ -100,10 +100,10 @@ func (s *releaseSearch) check(cmd *cobra.Command) error {
 func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	var search releaseSearch
 	cmd := &cobra.Command{
-		Use:     "releases title" + episodeUsage(inst.App),
-		Short:   "Show the Releases the indexers offer for " + releaseSubject(inst.App),
-		Example: releasesExample(inst),
-		Args:    cobra.MinimumNArgs(1),
+		Use:               "releases [title" + episodeUsage(inst.App) + "]",
+		Short:             "Show the Releases the indexers offer for " + releaseSubject(inst.App),
+		Example:           releasesExample(inst),
+		ValidArgsFunction: completeTitles(inst),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := search.check(cmd); err != nil {
 				return err
@@ -188,14 +188,17 @@ var episodeArg = regexp.MustCompile(`(?i)^s(\d{1,4})(?:e(\d{1,4}))?$`)
 // from a script.
 func releaseTargetFor(cmd *cobra.Command, inst config.Instance, client *arrapi.Client, args []string, search releaseSearch) (releaseTarget, error) {
 	season, episode := search.season, search.episode
-	if m := episodeArg.FindStringSubmatch(args[len(args)-1]); m != nil && len(args) > 1 {
-		if season >= 0 || episode >= 0 {
-			return releaseTarget{}, fmt.Errorf("give the season once: as %s or with --season and --episode, not both", args[len(args)-1])
-		}
-		args = args[:len(args)-1]
-		season, _ = strconv.Atoi(m[1])
-		if m[2] != "" {
-			episode, _ = strconv.Atoi(m[2])
+	// The last argument is a season or episode only after a Title.
+	if last := len(args) - 1; last > 0 {
+		if m := episodeArg.FindStringSubmatch(args[last]); m != nil {
+			if season >= 0 || episode >= 0 {
+				return releaseTarget{}, fmt.Errorf("give the season once: as %s or with --season and --episode, not both", args[last])
+			}
+			args = args[:last]
+			season, _ = strconv.Atoi(m[1])
+			if m[2] != "" {
+				episode, _ = strconv.Atoi(m[2])
+			}
 		}
 	}
 	if episode >= 0 && season < 0 {
@@ -302,8 +305,12 @@ func askEpisode(cmd *cobra.Command, target releaseTarget, eps []arrapi.Episode) 
 
 // oneTitle picks the one Title of titles that query names: the only one that
 // matches it, or the only one whose title it is. When it matches several, a
-// terminal asks which; a script gets an error naming them.
+// terminal asks which; a script gets an error naming them. With no query, a
+// terminal asks which of the whole Library.
 func oneTitle(cmd *cobra.Command, inst config.Instance, titles []libraryRecord, query string) (libraryRecord, error) {
+	if strings.TrimSpace(query) == "" {
+		return anyTitle(cmd, inst, titles)
+	}
 	matches := titlesMatching(titles, query)
 	if len(matches) > 1 {
 		exact := slices.DeleteFunc(slices.Clone(matches), func(r libraryRecord) bool {
@@ -334,6 +341,62 @@ func oneTitle(cmd *cobra.Command, inst config.Instance, titles []libraryRecord, 
 		return libraryRecord{}, err
 	}
 	return matches[i], nil
+}
+
+// anyTitle asks the person at the terminal which Title of titles, the whole
+// Library, to search. A script must name it.
+func anyTitle(cmd *cobra.Command, inst config.Instance, titles []libraryRecord) (libraryRecord, error) {
+	noun, example := "Movie", "heat"
+	if inst.App == config.Sonarr {
+		noun, example = "Series", "severance S01E01"
+	}
+	choose := newChooser(cmd.InOrStdin(), cmd.OutOrStdout())
+	if choose == nil {
+		return libraryRecord{}, fmt.Errorf("name the %s to search, as in arr %s releases %s", noun, inst.Name, example)
+	}
+	if len(titles) == 0 {
+		return libraryRecord{}, fmt.Errorf("%s's Library is empty", inst.Name)
+	}
+	names := make([]string, len(titles))
+	for i, r := range titles {
+		names[i] = r.displayTitle()
+	}
+	i, err := choose("Which "+noun+"?", names, 0)
+	if err != nil {
+		return libraryRecord{}, err
+	}
+	return titles[i], nil
+}
+
+// completionTimeout is how long TAB waits for an Instance to give its
+// Library before offering nothing.
+const completionTimeout = 3 * time.Second
+
+// completeTitles offers, as the first argument of a command about one Title
+// of inst, the titles in its Library that start with what has been typed,
+// whatever their case, with the year as a hint. After the Title, and when
+// the Instance does not answer in time, it offers nothing.
+func completeTitles(inst config.Instance) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if len(args) > 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		client, err := newMediaAppClient(inst)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		ctx, cancel := context.WithTimeout(cmd.Context(), completionTimeout)
+		defer cancel()
+		lib := fetchLibraryWith(ctx, inst, client.WithTimeout(completionTimeout))
+		var offered []cobra.Completion
+		prefix := strings.ToLower(toComplete)
+		for _, r := range lib.titles {
+			if strings.HasPrefix(strings.ToLower(r.Title), prefix) {
+				offered = append(offered, cobra.CompletionWithDesc(r.Title, strconv.Itoa(r.Year)))
+			}
+		}
+		return offered, cobra.ShellCompDirectiveNoFileComp
+	}
 }
 
 // searchReleases asks inst's indexers, through its App, for the Releases of
