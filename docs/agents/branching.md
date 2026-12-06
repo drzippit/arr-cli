@@ -32,6 +32,16 @@ Squash is the only merge method. The commit subject is the PR title, its body is
 git switch main && git pull --ff-only
 ```
 
+## Landing a stack
+
+A stack is several PRs, each based on the branch of the one below it, so each shows only its own changes. Land it, once the user asks, with:
+
+```sh
+scripts/land-stack.sh 63 64 65   # bottom of the stack first
+```
+
+After a PR lands, the next branch still holds that PR's commits while `main` holds them as one squash commit. For each PR after the first, the script moves the PR's base to `main`, checks that `main`'s content matches a commit on the branch, merges `main` in with `-s ours`, waits for CI and squash-merges. It stops at the first PR that doesn't fit, leaving that PR open. The script's header has the details.
+
 ## Tagging an arr version
 
 Tag only commits on `main`. The Release workflow fails a tag that is not on `main`, or that is not SemVer (ADR 0004), and runs the integration tests before publishing.
