@@ -357,6 +357,10 @@ type bulkAction struct {
 	// question is the yes/no question about acting on titles, the ones left
 	// after the picker.
 	question func(titles []libraryRecord) string
+	// warn, when set, gives a warning about acting on titles, or "". settle
+	// prints it on stderr for a dry run or with --yes; a terminal's prompts
+	// show it themselves.
+	warn func(titles []libraryRecord) string
 	// confirm, when set, asks in place of question. refusal says what the
 	// command would do, for refusing a script without --yes.
 	confirm func(titles []libraryRecord, refusal string) error
@@ -380,6 +384,7 @@ func (g selectionGuard) settle(cmd *cobra.Command, inst config.Instance, titles 
 		if err := a.render(titles); err != nil {
 			return nil, err
 		}
+		a.printWarning(stderr, titles)
 		fmt.Fprintln(stderr, "arr: dry run; nothing "+a.done)
 		return nil, nil
 	}
@@ -397,6 +402,9 @@ func (g selectionGuard) settle(cmd *cobra.Command, inst config.Instance, titles 
 		return nil, a.render(nil)
 	}
 	refusal := fmt.Sprintf("this would %s %s", a.verb, countTitles(inst.App, len(titles)))
+	if g.yes {
+		a.printWarning(stderr, titles)
+	}
 	if a.confirm != nil {
 		err = a.confirm(titles, refusal)
 	} else {
@@ -406,6 +414,16 @@ func (g selectionGuard) settle(cmd *cobra.Command, inst config.Instance, titles 
 		return nil, err
 	}
 	return titles, nil
+}
+
+// printWarning prints a's warning about acting on titles on w, if it has one.
+func (a bulkAction) printWarning(w io.Writer, titles []libraryRecord) {
+	if a.warn == nil {
+		return
+	}
+	if msg := a.warn(titles); msg != "" {
+		fmt.Fprintln(w, "arr: "+msg)
+	}
 }
 
 // titleIDs gives the IDs of titles in their Instance's Library.

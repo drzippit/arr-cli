@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -48,8 +51,12 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 					}
 					return r.displayTitle() + " · " + size
 				},
+				warn: func(titles []libraryRecord) string {
+					return queueWarning(ctx, sel.client, inst, titles)
+				},
 				confirm: func(titles []libraryRecord, refusal string) error {
-					return confirmRemoval(cmd, guard, inst, titles, &removal, refusal)
+					warning := queueWarning(ctx, sel.client, inst, titles)
+					return confirmRemoval(cmd, guard, inst, titles, &removal, warning, refusal)
 				},
 				render: func(titles []libraryRecord) error {
 					return renderRemovals(w, removeRecords(titles, removal), flags.json)
@@ -79,12 +86,15 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 
 // confirmRemoval asks the person at the terminal whether to Remove titles
 // from inst, and whether to delete their files too, unless --yes was given
-// (ADR 0006). Deleting files always needs its own yes, with No to start
+// (ADR 0006). warning, unless empty, goes under the first question. Deleting files always needs its own yes, with No to start
 // with, so pressing Return through every prompt cancels. Choosing to delete
 // sets removal.DeleteFiles.
-func confirmRemoval(cmd *cobra.Command, guard selectionGuard, inst config.Instance, titles []libraryRecord, removal *arrapi.Removal, refusal string) error {
+func confirmRemoval(cmd *cobra.Command, guard selectionGuard, inst config.Instance, titles []libraryRecord, removal *arrapi.Removal, warning, refusal string) error {
 	if guard.yes {
 		return nil
+	}
+	if warning != "" {
+		warning = "\n" + warning
 	}
 	size := formatSize(sizeOnDisk(titles))
 	if size == "-" {
@@ -104,15 +114,15 @@ func confirmRemoval(cmd *cobra.Command, guard selectionGuard, inst config.Instan
 		if len(titles) == 1 {
 			its = "its"
 		}
-		return guard.confirm(cmd, fmt.Sprintf("This deletes %s from disk and cannot be undone. Remove %s from %s, delete %s files%s?",
-			size, what, inst.Name, its, excluded), refusal)
+		return guard.confirm(cmd, fmt.Sprintf("This deletes %s from disk and cannot be undone. Remove %s from %s, delete %s files%s?%s",
+			size, what, inst.Name, its, excluded, warning), refusal)
 	}
 	choose := newChooser(cmd.InOrStdin(), cmd.OutOrStdout())
 	if choose == nil {
 		return fmt.Errorf("%s; from a script pass --yes, or --dry-run to see it first", refusal)
 	}
 	const keep, del, cancel = 0, 1, 2
-	choice, err := choose(fmt.Sprintf("Remove %s from %s%s?", what, inst.Name, excluded), []string{
+	choice, err := choose(fmt.Sprintf("Remove %s from %s%s?%s", what, inst.Name, excluded, warning), []string{
 		keep:   "Remove, keep files on disk",
 		del:    fmt.Sprintf("Remove and delete files on disk (%s)", size),
 		cancel: "Cancel",
@@ -130,6 +140,35 @@ func confirmRemoval(cmd *cobra.Command, guard selectionGuard, inst config.Instan
 	}
 	removal.DeleteFiles = true
 	return nil
+}
+
+// queueWarning says how many of titles have Downloads in inst's Queue, which
+// removing them does not cancel, or "" when none do. When the Queue cannot
+// be read there is nothing to warn about: removing goes ahead without it.
+func queueWarning(ctx context.Context, client *arrapi.Client, inst config.Instance, titles []libraryRecord) string {
+	items, err := client.Queue(ctx)
+	if err != nil {
+		return ""
+	}
+	queued := map[int]bool{}
+	for _, it := range items {
+		queued[cmp.Or(it.SeriesID, it.MovieID)] = true
+	}
+	n := 0
+	for _, r := range titles {
+		if queued[r.id] {
+			n++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	has := "have"
+	if n == 1 {
+		has = "has"
+	}
+	noun := strings.TrimPrefix(countTitles(inst.App, 2), "2 ") // after "these", always plural
+	return fmt.Sprintf("%d of these %s %s Downloads in the Queue; removing does not cancel them", n, noun, has)
 }
 
 // sizeOnDisk is what the files of titles take on disk together.

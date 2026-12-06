@@ -366,3 +366,56 @@ func TestRemoveInATerminalNamesTheExclusionInItsQuestion(t *testing.T) {
 		t.Errorf("asked %q", p.title)
 	}
 }
+
+func TestRemoveWarnsAboutDownloadsInTheQueueItWillNotCancel(t *testing.T) {
+	for _, args := range [][]string{
+		{"--quality", "WEB-2160p", "--dry-run"},
+		{"--quality", "WEB-2160p", "--yes", "--json"},
+	} {
+		srv, _ := fakeMediaAppForRemove(t, "sonarr", nil)
+		useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+		out, stderr, code := run(t, append([]string{"sonarr", "remove"}, args...)...)
+
+		if code != 0 {
+			t.Fatalf("%v: exit code %d, stderr: %s", args, code, stderr)
+		}
+		// Shōgun (12) has a Download in the recorded Queue.
+		if !strings.Contains(stderr, "1 of these Series has Downloads in the Queue; removing does not cancel them") {
+			t.Errorf("%v: stderr should warn about Shōgun's Download: %q", args, stderr)
+		}
+		if strings.Contains(out, "Queue") {
+			t.Errorf("%v: the warning belongs on stderr, not in the output:\n%s", args, out)
+		}
+	}
+}
+
+func TestRemoveInATerminalWarnsAboutDownloadsBeforeAsking(t *testing.T) {
+	srv, _ := fakeMediaAppForRemove(t, "sonarr", nil)
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+	p := answerRemovePrompts(t, func(int) int { return 2 }, false)
+
+	run(t, "sonarr", "remove", "shōgun")
+
+	if !strings.Contains(p.title, "1 of these Series has Downloads in the Queue; removing does not cancel them") {
+		t.Errorf("want the warning in the question, got %q", p.title)
+	}
+}
+
+func TestRemoveStillRemovesWhenTheQueueCannotBeRead(t *testing.T) {
+	recorded := recordedHandler(t, "sonarr")
+	srv, removes := fakeMediaAppForRemove(t, "sonarr", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v3/queue" {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		recorded.ServeHTTP(w, r)
+	}))
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	_, stderr, code := run(t, "sonarr", "remove", "shōgun", "--yes")
+
+	if code != 0 || len(*removes) != 1 || strings.Contains(stderr, "Queue") {
+		t.Errorf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
+	}
+}

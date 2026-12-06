@@ -67,7 +67,11 @@ func (c *Client) Health(ctx context.Context) ([]HealthCheck, error) {
 // Sonarr, Movie by Radarr. Release is the name of the release being
 // downloaded, which the API calls its title.
 type QueueItem struct {
-	Release                 string         `json:"title"`
+	Release string `json:"title"`
+	// SeriesID and MovieID are the ID of the Title in the Library, or 0
+	// for a download the App cannot match to one.
+	SeriesID                int            `json:"seriesId"`
+	MovieID                 int            `json:"movieId"`
 	Series                  *SeriesSummary `json:"series"`
 	Episode                 *QueueEpisode  `json:"episode"`
 	Movie                   *QueueMovie    `json:"movie"`
