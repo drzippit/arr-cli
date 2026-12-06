@@ -147,7 +147,7 @@ arr radarr-4k status    # just radarr-4k
 | `arr <instance> search <query>` | Series or Movies that could be added to that Instance, marking those already in its Library. |
 | `arr <instance> edit [query]` | Change many Titles at once: `--set-monitored=true\|false` and `--set-quality <profile>`. The query and `list`'s filters choose which. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> hunt [query]` | Ask Sonarr or Radarr to look through its indexers for Releases of many Titles at once, as its own search button does. Unlike `search`, which finds Titles to add, `hunt` looks for something to download. See [Changing many Titles](#changing-many-titles). |
-| `arr <instance> remove [query]` | Remove many Titles from the Library at once, keeping their files on disk. See [Changing many Titles](#changing-many-titles). |
+| `arr <instance> remove [query]` | Remove many Titles from the Library at once. Their files stay on disk unless you pass `--delete-files`; `--exclude` keeps import lists from adding them back. See [Changing many Titles](#changing-many-titles). |
 | `arr <sonarr> add [query]` | Add a Series. See [Adding Titles](#adding-titles). |
 | `arr <radarr> add [query]` | Add a Movie. See [Adding Titles](#adding-titles). |
 | `arr config add` | Add an Instance to the config, after checking `arr` can reach it. |
@@ -199,7 +199,7 @@ arr sonarr list --json --monitored | jq '[.[] | select(.seasons > 5)]' | arr son
 
 `hunt` makes its Selection the same way and asks the App to Hunt each Title, as its own search button does: one command per Series in Sonarr, one for all the Movies in Radarr. Each Title's Hunt counts against your indexers' API limits, so a Hunt over more than 25 Titles is refused unless you pass `--max <n>` or `--all`; `--dry-run` previews it anyway. Its HUNT column (`hunt` in `--json`) says whether the App took each one. If some failed, `hunt` still tries the rest, names the failures on stderr, and exits 1.
 
-`remove` makes its Selection the same way and Removes it from the Library in one request to the App. The Titles' files stay on disk. Its ON DISK column (`filesDeleted` in `--json`) says what happened to them, and `excluded` in `--json` says whether the App was told to keep its import lists from adding them back.
+`remove` makes its Selection the same way and Removes it from the Library in one request to the App. The Titles' files stay on disk unless you pass `--delete-files`, which deletes them too and can't be undone. `--exclude` adds an Import List Exclusion for each Title, so a Trakt list or Plex watchlist doesn't quietly add it back. Its ON DISK column (`filesDeleted` in `--json`) says what happened to the files, and `excluded` in `--json` says whether the Title was excluded.
 
 ### In scripts
 

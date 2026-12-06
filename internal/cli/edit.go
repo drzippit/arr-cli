@@ -68,8 +68,8 @@ func newEditCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			titles, err := guard.settle(cmd, inst, sel.titles, bulkAction{
 				verb: "change", done: "changed",
 				pickTitle: "Which to change? All are ticked; untick any to leave out",
-				question: func(n int) string {
-					return fmt.Sprintf("Change %s in %s: %s?", countTitles(inst.App, n), inst.Name, describeEdit(edit, quality))
+				question: func(titles []libraryRecord) string {
+					return fmt.Sprintf("Change %s in %s: %s?", countTitles(inst.App, len(titles)), inst.Name, describeEdit(edit, quality))
 				},
 				render: func(titles []libraryRecord) error {
 					return renderEdits(w, plannedEdits(titles, edit, quality), flags.json)

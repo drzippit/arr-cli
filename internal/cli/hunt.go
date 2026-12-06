@@ -41,8 +41,8 @@ func newHuntCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			titles, err := guard.settle(cmd, inst, sel.titles, bulkAction{
 				verb: "hunt", done: "hunted",
 				pickTitle: "Which to hunt? All are ticked; untick any to leave out",
-				question: func(n int) string {
-					return fmt.Sprintf("Hunt for Releases of %s in %s?", countTitles(inst.App, n), inst.Name)
+				question: func(titles []libraryRecord) string {
+					return fmt.Sprintf("Hunt for Releases of %s in %s?", countTitles(inst.App, len(titles)), inst.Name)
 				},
 				check: func(titles []libraryRecord) error {
 					if len(titles) > huntCap && !guard.all {

@@ -332,8 +332,9 @@ type bulkAction struct {
 	verb, done string
 	// pickTitle heads the picker.
 	pickTitle string
-	// question is the yes/no question about acting on n Titles.
-	question func(n int) string
+	// question is the yes/no question about acting on titles, the ones left
+	// after the picker.
+	question func(titles []libraryRecord) string
 	// check, when set, says why the matched Titles cannot be acted on, as
 	// hunt's cap does. A dry run skips it.
 	check func(titles []libraryRecord) error
@@ -371,7 +372,7 @@ func (g selectionGuard) settle(cmd *cobra.Command, inst config.Instance, titles 
 		return nil, a.render(nil)
 	}
 	refusal := fmt.Sprintf("this would %s %s", a.verb, countTitles(inst.App, len(titles)))
-	if err := g.confirm(cmd, a.question(len(titles)), refusal); err != nil {
+	if err := g.confirm(cmd, a.question(titles), refusal); err != nil {
 		return nil, err
 	}
 	return titles, nil

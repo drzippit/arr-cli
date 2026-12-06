@@ -29,7 +29,7 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "remove [query]",
-		Short: "Remove many Titles from this Instance's Library at once, keeping their files",
+		Short: "Remove many Titles from this Instance's Library at once, and their files if you ask",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sel, err := makeSelection(cmd, inst, args, filter, guard)
 			if err != nil {
@@ -39,8 +39,8 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			titles, err := guard.settle(cmd, inst, sel.titles, bulkAction{
 				verb: "remove", done: "removed",
 				pickTitle: "Which to remove? All are ticked; untick any to keep",
-				question: func(n int) string {
-					return fmt.Sprintf("Remove %s from %s, keeping their files?", countTitles(inst.App, n), inst.Name)
+				question: func(titles []libraryRecord) string {
+					return removeQuestion(inst, len(titles), removal, sizeOnDisk(titles))
 				},
 				render: func(titles []libraryRecord) error {
 					return renderRemovals(w, removeRecords(titles, removal), flags.json)
@@ -62,7 +62,32 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	}
 	filter.addFlags(cmd)
 	guard.addFlags(cmd)
+	cmd.Flags().BoolVar(&removal.DeleteFiles, "delete-files", false, "delete the Titles' files from disk too")
+	cmd.Flags().BoolVar(&removal.Exclude, "exclude", false, "add an Import List Exclusion for each Title, so import lists do not add it again")
 	return cmd
+}
+
+// removeQuestion asks whether to Remove n Titles from inst as removal says,
+// as in "Remove 2 Movies from radarr, delete their files (8.0 GB) and exclude
+// them from import lists?". size is what their files take on disk.
+func removeQuestion(inst config.Instance, n int, removal arrapi.Removal, size int64) string {
+	files := "keeping their files"
+	if removal.DeleteFiles {
+		files = fmt.Sprintf("delete their files (%s)", formatSize(size))
+	}
+	if removal.Exclude {
+		files += " and exclude them from import lists"
+	}
+	return fmt.Sprintf("Remove %s from %s, %s?", countTitles(inst.App, n), inst.Name, files)
+}
+
+// sizeOnDisk is what the files of titles take on disk together.
+func sizeOnDisk(titles []libraryRecord) int64 {
+	var n int64
+	for _, r := range titles {
+		n += r.SizeOnDisk
+	}
+	return n
 }
 
 // removeRecords gives a row for each of titles, Removed as removal says.
