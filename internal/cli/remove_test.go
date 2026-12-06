@@ -1,0 +1,178 @@
+package cli_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/drzippit/arr-cli/internal/cli"
+)
+
+// removeRequest is a DELETE to a Media App's bulk editor: series/editor in
+// Sonarr, movie/editor in Radarr.
+type removeRequest struct {
+	Path                   string
+	SeriesIDs              []int `json:"seriesIds"`
+	MovieIDs               []int `json:"movieIds"`
+	DeleteFiles            *bool `json:"deleteFiles"`
+	AddImportListExclusion *bool `json:"addImportListExclusion"`
+	AddImportExclusion     *bool `json:"addImportExclusion"`
+}
+
+// fakeMediaAppForRemove replays app's recorded responses, with handler in
+// front when it is set, and records every DELETE to the bulk editor,
+// answering as the App does: 200 OK with no body.
+func fakeMediaAppForRemove(t *testing.T, app string, handler http.Handler) (*httptest.Server, *[]removeRequest) {
+	t.Helper()
+	var removes []removeRequest
+	next := handler
+	if next == nil {
+		next = recordedHandler(t, app)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path != "/api/v3/series/editor" && r.URL.Path != "/api/v3/movie/editor" {
+			t.Errorf("unexpected DELETE to %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		rr := removeRequest{Path: r.URL.Path}
+		if err := json.Unmarshal(body, &rr); err != nil {
+			t.Errorf("DELETE body: %v\n%s", err, body)
+		}
+		removes = append(removes, rr)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &removes
+}
+
+func TestRemoveTakesTheSelectionOutOfTheLibraryAndKeepsItsFiles(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "sonarr", nil)
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	out, stderr, code := run(t, "sonarr", "remove", "shōgun", "--yes")
+
+	if code != 0 {
+		t.Fatalf("exit code %d, stderr: %s", code, stderr)
+	}
+	if len(*removes) != 1 {
+		t.Fatalf("want one request to the bulk editor, got %d", len(*removes))
+	}
+	r := (*removes)[0]
+	if r.Path != "/api/v3/series/editor" || len(r.SeriesIDs) != 1 || r.SeriesIDs[0] != 12 ||
+		r.DeleteFiles == nil || *r.DeleteFiles || r.AddImportListExclusion == nil || *r.AddImportListExclusion {
+		t.Errorf("want Shōgun (12) removed, keeping files and adding no exclusion, got %+v", r)
+	}
+	for _, want := range []string{"Shōgun", "SIZE", "ON DISK", "kept"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestRemoveGivesTheRemovedMoviesAsJSON(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+
+	out, stderr, code := run(t, "radarr", "remove", "--missing", "--yes", "--json")
+
+	if code != 0 {
+		t.Fatalf("exit code %d, stderr: %s", code, stderr)
+	}
+	if len(*removes) != 1 || (*removes)[0].Path != "/api/v3/movie/editor" || len((*removes)[0].MovieIDs) != 1 ||
+		(*removes)[0].MovieIDs[0] != 1 || (*removes)[0].DeleteFiles == nil || *(*removes)[0].DeleteFiles ||
+		(*removes)[0].AddImportExclusion == nil || *(*removes)[0].AddImportExclusion {
+		t.Fatalf("want Good Will Hunting (1) removed in one request, keeping files, got %+v", *removes)
+	}
+	var recs []map[string]any
+	if err := json.Unmarshal([]byte(out), &recs); err != nil || len(recs) != 1 {
+		t.Fatalf("want one record: %v\n%s", err, out)
+	}
+	if recs[0]["title"] != "Good Will Hunting" || recs[0]["tmdbId"] != float64(489) ||
+		recs[0]["filesDeleted"] != false || recs[0]["excluded"] != false {
+		t.Errorf("want list's record plus filesDeleted and excluded, got %v", recs[0])
+	}
+}
+
+func TestRemoveDryRunShowsThePlanAndRemovesNothing(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "sonarr", nil)
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	out, stderr, code := run(t, "sonarr", "remove", "--quality", "HD-1080p", "--dry-run")
+
+	if code != 0 || len(*removes) != 0 {
+		t.Fatalf("exit code %d, %d removes, stderr %s", code, len(*removes), stderr)
+	}
+	for _, want := range []string{"Severance", "Twin Peaks", "kept"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+	if !strings.Contains(stderr, "dry run; nothing removed") {
+		t.Errorf("stderr should say nothing was removed: %q", stderr)
+	}
+}
+
+func TestRemoveRefusesAnUnguardedSelectionBeforeSendingAnything(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"whole Library", []string{"--yes"}, "pass --all"},
+		{"script without --yes", []string{"shōgun"}, "this would remove 1 Series; from a script pass --yes"},
+		{"stdin without --yes", []string{"-"}, "with -, pass --yes or --dry-run"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv, removes := fakeMediaAppForRemove(t, "sonarr", nil)
+			useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+			_, stderr, code := run(t, append([]string{"sonarr", "remove"}, c.args...)...)
+
+			if code != 1 || len(*removes) != 0 || !strings.Contains(stderr, c.want) {
+				t.Errorf("exit code %d, %d removes, stderr %q; want it to say %q", code, len(*removes), stderr, c.want)
+			}
+		})
+	}
+}
+
+func TestRemoveInATerminalAsksFirst(t *testing.T) {
+	for _, answer := range []bool{true, false} {
+		srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+		useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+		var asked string
+		cli.SetConfirm(t, func(q string) (bool, error) { asked = q; return answer, nil })
+
+		_, stderr, code := run(t, "radarr", "remove", "--monitored")
+
+		if asked != "Remove 2 Movies from radarr, keeping their files?" {
+			t.Errorf("asked %q", asked)
+		}
+		if answer && (code != 0 || len(*removes) != 1) {
+			t.Errorf("yes: exit code %d, %d removes, stderr %s", code, len(*removes), stderr)
+		}
+		if !answer && (code != 1 || len(*removes) != 0 || !strings.Contains(stderr, "cancelled")) {
+			t.Errorf("no: exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
+		}
+	}
+}
+
+func TestRemoveRefusesRadarrOlderThanSupported(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", runningVersion("Radarr", "4.7.5.7809", recordedHandler(t, "radarr")))
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+
+	_, stderr, code := run(t, "radarr", "remove", "matrix", "--yes")
+
+	if code != 1 || !strings.Contains(stderr, "supports Radarr 5") || len(*removes) != 0 {
+		t.Errorf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
+	}
+}

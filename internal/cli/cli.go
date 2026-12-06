@@ -217,6 +217,7 @@ func newInstanceCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 		cmd.AddCommand(newSearchCmd(inst, flags))
 		cmd.AddCommand(newEditCmd(inst, flags))
 		cmd.AddCommand(newHuntCmd(inst, flags))
+		cmd.AddCommand(newRemoveCmd(inst, flags))
 	}
 	switch inst.App {
 	case config.Sonarr:

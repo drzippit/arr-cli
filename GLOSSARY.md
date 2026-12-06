@@ -46,6 +46,14 @@ _Avoid_: batch, bulk set, media
 A Series or Movie that an App's lookup returns as something that could be added to an Instance. A Candidate may match a Title already in that Instance's Library, and adding a Candidate makes it a Title.
 _Avoid_: result, match, lookup item
 
+**Remove**:
+Taking Titles out of their Instance's Library. The Titles' files stay on disk unless you also choose to delete them.
+_Avoid_: delete (that is for files on disk), drop, unadd
+
+**Import List Exclusion**:
+A note in a Media App Instance that a Title must not be added again by its import lists, such as a Trakt list or a Plex watchlist.
+_Avoid_: blocklist (that is for Releases), ignore list
+
 **Release**:
 Something an indexer offers to download for a Title, known by its name, such as `Severance.S02E07.1080p.WEB-DL-EXAMPLE`. Grabbing a Release makes it a Download.
 _Avoid_: result, NZB, torrent (for the offer itself)

@@ -238,6 +238,63 @@ func (c *Client) EditMovies(ctx context.Context, ids []int, edit Edit) error {
 	}{ids, edit})
 }
 
+// del sends body as JSON to path with DELETE and expects 200 OK, the
+// answer of the Apps' bulk editors. When the App rejects the body, the error
+// gives the App's own reasons.
+func (c *Client) del(ctx context.Context, path string, body any) error {
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	resp, err := c.do(ctx, http.MethodDelete, path, nil, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusNoContent:
+		return nil
+	case http.StatusBadRequest:
+		if reasons := validationErrors(respBody); len(reasons) > 0 {
+			return fmt.Errorf("DELETE %s: %s", endpoint(path), strings.Join(reasons, "; "))
+		}
+	}
+	return &StatusError{Method: http.MethodDelete, Path: path, Code: resp.StatusCode}
+}
+
+// Removal says what else happens when Titles are Removed from a Library.
+type Removal struct {
+	// DeleteFiles deletes the Titles' files from disk too.
+	DeleteFiles bool
+	// Exclude adds an Import List Exclusion for each Title, so import lists
+	// do not add it again.
+	Exclude bool
+}
+
+// RemoveSeries Removes the Series with these IDs from the Library in one
+// request.
+func (c *Client) RemoveSeries(ctx context.Context, ids []int, r Removal) error {
+	return c.del(ctx, "series/editor", struct {
+		SeriesIDs              []int `json:"seriesIds"`
+		DeleteFiles            bool  `json:"deleteFiles"`
+		AddImportListExclusion bool  `json:"addImportListExclusion"`
+	}{ids, r.DeleteFiles, r.Exclude})
+}
+
+// RemoveMovies Removes the Movies with these IDs from the Library in one
+// request.
+func (c *Client) RemoveMovies(ctx context.Context, ids []int, r Removal) error {
+	return c.del(ctx, "movie/editor", struct {
+		MovieIDs           []int `json:"movieIds"`
+		DeleteFiles        bool  `json:"deleteFiles"`
+		AddImportExclusion bool  `json:"addImportExclusion"`
+	}{ids, r.DeleteFiles, r.Exclude})
+}
+
 // SearchSeries asks Sonarr to search its indexers for the Series with this
 // ID, as its own search button does: every monitored episode, missing or
 // below the cutoff.
