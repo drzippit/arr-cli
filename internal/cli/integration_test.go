@@ -832,3 +832,111 @@ func TestIntegrationReleasesOfAnEpisodeAndASeason(t *testing.T) {
 		}
 	}
 }
+
+// ensureSabnzbdDownloadClient makes the SABnzbd Instance a Download Client of
+// inst, a Sonarr or Radarr Instance, unless it already is one, so a Grab has
+// somewhere to go. compose.yaml gives SABnzbd the tv and movies categories.
+func ensureSabnzbdDownloadClient(t *testing.T, inst instanceDef) {
+	t.Helper()
+	var clients []struct{ Name string }
+	if err := json.Unmarshal(apiGet(t, inst, "downloadclient"), &clients); err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(clients, func(c struct{ Name string }) bool { return c.Name == "sabnzbd" }) {
+		return
+	}
+	category := map[string]map[string]any{
+		"sonarr": {"name": "tvCategory", "value": "tv"},
+		"radarr": {"name": "movieCategory", "value": "movies"},
+	}[inst.app]
+	apiSend(t, inst, http.MethodPost, "downloadclient", map[string]any{
+		"name": "sabnzbd", "implementation": "Sabnzbd", "configContract": "SabnzbdSettings", "protocol": "usenet",
+		"enable": true, "priority": 1,
+		"fields": []map[string]any{
+			{"name": "host", "value": "sabnzbd"},
+			{"name": "port", "value": 8080},
+			{"name": "apiKey", "value": realInstanceFor(t, "sabnzbd").key},
+			category,
+		},
+	})
+}
+
+// waitForDownload waits until SABnzbd has a Download named name, in its
+// Queue or, once it has failed against nntp-stub, its History.
+func waitForDownload(t *testing.T, name string) {
+	t.Helper()
+	sab := realInstanceFor(t, "sabnzbd")
+	names := func(mode string) []string {
+		resp, err := http.Get(fmt.Sprintf("%s/api?mode=%s&output=json&apikey=%s", sab.url, mode, sab.key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var answer map[string]struct {
+			Slots []struct {
+				Filename, Name string
+			}
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, s := range answer[mode].Slots {
+			out = append(out, s.Filename, s.Name)
+		}
+		return out
+	}
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		if slices.Contains(names("queue"), name) || slices.Contains(names("history"), name) {
+			return
+		}
+	}
+	t.Errorf("SABnzbd got no Download named %s within 30s", name)
+}
+
+func TestIntegrationGrabFromStdinReachesSabnzbd(t *testing.T) {
+	cases := []struct {
+		app     string
+		id      int
+		episode []string
+	}{
+		{"radarr", 11, nil},                    // Star Wars
+		{"sonarr", 305288, []string{"S01E02"}}, // Stranger Things
+	}
+	for _, c := range cases {
+		t.Run(c.app, func(t *testing.T) {
+			inst := realInstanceFor(t, c.app)
+			useConfig(t, inst)
+			ensureStubIndexer(t, inst)
+			ensureSabnzbdDownloadClient(t, inst)
+			title := addTitle(t, inst, c.id, "Any")
+			if c.app == "sonarr" {
+				waitForEpisodes(t, inst, c.id)
+			}
+			out, stderr, code := run(t, append([]string{c.app, "releases", title, "--json"}, c.episode...)...)
+			if code != 0 {
+				t.Fatalf("releases: exit code %d, stderr: %s", code, stderr)
+			}
+			var allowed map[string]any
+			for _, r := range decodeRecords(t, out) {
+				if r["rejected"] == false {
+					allowed = r
+					break
+				}
+			}
+			if allowed == nil {
+				t.Fatalf("no Release the App allows: %s", out)
+			}
+
+			out, stderr, code = runWithStdin(t, mustJSON(allowed), c.app, "grab", "-", "--json")
+
+			if code != 0 {
+				t.Fatalf("grab: exit code %d, stderr: %s", code, stderr)
+			}
+			if recs := decodeRecords(t, out); len(recs) != 1 || recs[0]["guid"] != allowed["guid"] {
+				t.Errorf("want the grabbed Release, got %v", recs)
+			}
+			waitForDownload(t, allowed["release"].(string))
+		})
+	}
+}
