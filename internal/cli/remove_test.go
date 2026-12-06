@@ -419,3 +419,40 @@ func TestRemoveStillRemovesWhenTheQueueCannotBeRead(t *testing.T) {
 		t.Errorf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
 	}
 }
+
+func TestRemoveTitlesWithoutFilesAsksWithoutASize(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	p := answerRemovePrompts(t, func(int) int { return 1 }, true)
+
+	_, stderr, code := run(t, "radarr", "remove", "good will hunting")
+
+	if code != 0 || len(*removes) != 1 {
+		t.Fatalf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
+	}
+	if len(p.options) != 3 || p.options[1] != "Remove and delete files on disk (no files)" {
+		t.Errorf("options %q", p.options)
+	}
+	if p.question != "This deletes their files from disk and cannot be undone. Delete?" {
+		t.Errorf("second question %q", p.question)
+	}
+}
+
+func TestRemoveWithYesReadsTheQueueOnce(t *testing.T) {
+	recorded := recordedHandler(t, "sonarr")
+	reads := 0
+	srv, _ := fakeMediaAppForRemove(t, "sonarr", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v3/queue" {
+			reads++
+		}
+		recorded.ServeHTTP(w, r)
+	}))
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	if _, stderr, code := run(t, "sonarr", "remove", "shōgun", "--yes"); code != 0 {
+		t.Fatalf("exit code %d, stderr %q", code, stderr)
+	}
+	if reads != 1 {
+		t.Errorf("read the Queue %d times, want once", reads)
+	}
+}
