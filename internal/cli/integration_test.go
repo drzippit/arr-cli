@@ -8,6 +8,7 @@ package cli_test
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -692,4 +693,91 @@ func apiGet(t *testing.T, inst instanceDef, path string) []byte {
 		t.Fatalf("GET %s on %s: %s %v\n%s", path, inst.name, resp.Status, err, body)
 	}
 	return body
+}
+
+// apiSend sends body as JSON to path on inst's API with method, and returns
+// the answer, failing the test unless the App accepts it.
+func apiSend(t *testing.T, inst instanceDef, method, path string, body any) []byte {
+	t.Helper()
+	payload, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(method, inst.url+"/api/v3/"+path, bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Api-Key", inst.key)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	answer, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode >= 300 {
+		t.Fatalf("%s %s on %s: %s %v\n%s", method, path, inst.name, resp.Status, err, answer)
+	}
+	return answer
+}
+
+// stubCategories are the Newznab categories newznab-stub files its Releases
+// under, for each Media App.
+var stubCategories = map[string][]int{"sonarr": {5000, 5040}, "radarr": {2000, 2040}}
+
+// ensureStubIndexer makes newznab-stub an indexer of inst unless it already
+// is, for interactive search only: RSS and automatic search would let the
+// App grab its Releases on its own, behind other tests' backs.
+func ensureStubIndexer(t *testing.T, inst instanceDef) {
+	t.Helper()
+	var indexers []struct{ Name string }
+	if err := json.Unmarshal(apiGet(t, inst, "indexer"), &indexers); err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(indexers, func(i struct{ Name string }) bool { return i.Name == "newznab-stub" }) {
+		return
+	}
+	apiSend(t, inst, http.MethodPost, "indexer", map[string]any{
+		"name": "newznab-stub", "implementation": "Newznab", "configContract": "NewznabSettings", "protocol": "usenet",
+		"enableRss": false, "enableAutomaticSearch": false, "enableInteractiveSearch": true, "priority": 25,
+		"fields": []map[string]any{
+			{"name": "baseUrl", "value": "http://newznab-stub:8080"},
+			{"name": "apiPath", "value": "/api"},
+			{"name": "apiKey", "value": "stub"},
+			{"name": "categories", "value": stubCategories[inst.app]},
+		},
+	})
+}
+
+func TestIntegrationReleasesOfAMovie(t *testing.T) {
+	inst := realInstanceFor(t, "radarr")
+	useConfig(t, inst)
+	ensureStubIndexer(t, inst)
+	title := addTitle(t, inst, 1891, "Any") // The Empire Strikes Back
+
+	recs := records(t, "radarr", "releases", title, "--sort", "size", "--json")
+
+	// newznab-stub offers five Releases for every search; one is a sample,
+	// which Radarr rejects.
+	if len(recs) != 5 {
+		t.Fatalf("want newznab-stub's 5 Releases, got %d: %v", len(recs), recs)
+	}
+	var sizes []float64
+	sampleRejected := false
+	for _, r := range recs {
+		if r["tmdbId"] != float64(1891) || r["indexer"] != "newznab-stub" || r["guid"] == "" {
+			t.Errorf("want a Release of %s from newznab-stub, got %v", title, r)
+		}
+		sizes = append(sizes, r["size"].(float64))
+		rejections, _ := r["rejections"].([]any)
+		if r["rejected"] == true && slices.Contains(rejections, any("Sample")) {
+			sampleRejected = true
+		}
+	}
+	if !slices.IsSortedFunc(sizes, func(a, b float64) int { return cmp.Compare(b, a) }) {
+		t.Errorf("--sort size: want largest first, got %v", sizes)
+	}
+	if !sampleRejected {
+		t.Errorf("want the sample Release rejected as one, got %v", recs)
+	}
 }
