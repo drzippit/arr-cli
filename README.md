@@ -1,5 +1,6 @@
 # arr-cli
 
+[![CI](https://github.com/drzippit/arr-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/drzippit/arr-cli/actions/workflows/ci.yml)
 [![Release](https://github.com/drzippit/arr-cli/actions/workflows/release.yml/badge.svg)](https://github.com/drzippit/arr-cli/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/drzippit/arr-cli?sort=semver&label=release)](https://github.com/drzippit/arr-cli/releases/latest)
 [![Go](https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white)](go.mod)
@@ -29,11 +30,11 @@ $ arr status
 - **Downloads in one place.** `arr queue` shows each Download once, with the Title Sonarr or Radarr grabbed it for and SABnzbd's live progress; `--watch` keeps it on screen. `arr history` shows what SABnzbd finished or failed.
 - **One Instance by name.** `arr sonarr-4k queue` works on just that one, so a command that changes something always names what it changes.
 - **Add Series and Movies.** Search, pick a Candidate, and add it with your usual quality profile and root folder, interactively or fully from a script.
-- **Choose a Release by hand.** `arr radarr releases heat` lists what the indexers offer, rejected ones included, and `arr radarr grab heat` lets you sort them by size or age and Grab the one you want.
+- **Choose a Release by hand.** `arr radarr releases heat` lists what the indexers offer, rejected ones included, and `arr radarr grab heat` lets you sort them by size or age and Grab the one you want. Leave out the title and `arr sonarr grab` lets you pick the Series, season and episode from your Library first.
 - **Many Titles at once.** Filter a Library by `--missing`, `--unmonitored`, `--quality` or `--status`, then `edit` their monitoring or quality profile, `hunt` for Releases of them, or `remove` them, with a preview, a picker and a confirm before anything changes.
 - **A month at a glance.** `arr calendar` draws the episodes and Movie releases due this month as a grid in your terminal.
 - **Made for scripts too.** `--json` on every command, `--plain` lists, IDs on stdin for `edit`, `hunt` and `remove`, a Release on stdin for `grab`, no prompts when there's no terminal, and a non-zero exit code when an Instance can't be reached.
-- **Shell completion** for fish, zsh and bash, including the names of your Instances.
+- **Shell completion** for fish, zsh and bash, including the names of your Instances and the Titles in their Libraries (`arr radarr grab Pro<TAB>`).
 
 ## Install
 
@@ -84,7 +85,7 @@ go build -o arr ./cmd/arr
    arr status
    ```
 
-3. **Explore:** `arr queue`, `arr calendar`, `arr list --missing`, and `arr <instance> --help` for what one Instance can do, such as `edit`, `hunt` and `remove`.
+3. **Explore:** `arr queue`, `arr calendar`, `arr list --missing`, `arr radarr grab` to pick a Movie and a Release to download, and `arr <instance> --help` for what one Instance can do, such as `edit`, `hunt` and `remove`.
 
 ## Configuration
 
@@ -229,6 +230,8 @@ From a script, pipe one Release from `releases --json` into `grab -`. It grabs a
 - `arr list --plain` prints one Title per line.
 - Pickers and prompts only appear when both stdin and stdout are a terminal. `edit`, `hunt` and `remove` then refuse unless you pass `--yes`, or `--dry-run` to see what they would do.
 - `edit -`, `hunt -` and `remove -` read their Titles' IDs from stdin: one per line, or `arr list --json` output.
+- `releases` needs a title from a script, and `grab` takes its Release on stdin instead: `arr radarr releases heat --json | jq '.[0]' | arr radarr grab -`. See [Choosing a Release](#choosing-a-release).
+- Finding nothing, such as no Titles matching or no Releases found, is not an error: arr says so on stderr and exits 0. A refusal, a failure, or cancelling a prompt exits 1.
 - A command across several Instances still shows what the reachable ones said, reports each one that failed on stderr, and exits non-zero. Warnings an Instance reports about itself don't change the exit code.
 
 ```sh
@@ -247,11 +250,11 @@ Completion offers the top-level commands and your Instance names (`arr ra<TAB>`)
 
 ## Supported App versions
 
-`arr` supports **Sonarr 4 and later** and **Radarr 5 and later**, the current major versions, and **SABnzbd 4 and later**: `arr` only reads from SABnzbd, and versions 4 and 5 answer it alike. `arr status` marks an older Instance as unsupported, and commands that change an Instance, such as `add`, `edit`, `hunt` and `remove`, refuse to run against one. See [ADR 0003](docs/adr/0003-current-major-app-versions-only.md).
+`arr` supports **Sonarr 4 and later** and **Radarr 5 and later**, the current major versions, and **SABnzbd 4 and later**: `arr` only reads from SABnzbd, and versions 4 and 5 answer it alike. `arr status` marks an older Instance as unsupported, and commands that change an Instance, such as `add`, `edit`, `hunt`, `remove` and `grab`, refuse to run against one. See [ADR 0003](docs/adr/0003-current-major-app-versions-only.md).
 
 ## Versioning
 
-`arr --version` prints the arr version you are running (`arr v0.4.0`), or `dev` and the commit for a build that is not one (`arr dev (52b07aa-dirty)`). Add `--json` for `{"version", "commit", "dirty"}`. It works even when the config does not load.
+`arr --version` prints the arr version you are running (`arr v0.7.1`), or `dev` and the commit for a build that is not one (`arr dev (52b07aa-dirty)`). Add `--json` for `{"version", "commit", "dirty"}`. It works even when the config does not load.
 
 arr versions follow [SemVer](https://semver.org) over what scripts use: commands and flags, `--json` output, the config file and exit codes. Removing or renaming a JSON field is a breaking change; adding one is not. Tables and other output meant for people can change in any arr version. While `arr` is on `0.x`, a minor arr version may break things. See [ADR 0004](docs/adr/0004-semver-over-the-scripting-surface.md).
 
@@ -260,11 +263,14 @@ arr versions follow [SemVer](https://semver.org) over what scripts use: commands
 ```sh
 go test ./...          # the unit tests, against recorded API responses
 make integration       # against real Sonarr, Radarr and SABnzbd in Docker
+make integration-up    # leave them running to try arr by hand:
+eval "$(make -s integration-env)"   # points arr at them (fish: make -s integration-env | source)
+make integration-down  # and remove them
 make dist VERSION=dev  # the release archives, into dist/
 ```
 
 - `main` takes changes only through PRs from `feat/`, `fix/` or `chore/` branches. Run `make hooks` once after cloning to turn on the git hooks that enforce it; see [docs/agents/branching.md](docs/agents/branching.md).
-- `make integration` needs Docker with Compose; see [docs/integration-tests.md](docs/integration-tests.md).
+- `make integration` needs Docker with Compose; see [docs/integration-tests.md](docs/integration-tests.md). CI runs it on every PR, next to `go vet` and `go test`.
 - Pushing a `v*` tag on `main` (for example `v0.2.0`) builds and publishes a release through [the Release workflow](.github/workflows/release.yml). A tag with a hyphen (`v0.2.0-rc1`) becomes a pre-release, and a tag that is not SemVer fails the workflow.
 - `arr` is released under the [MIT License](LICENSE).
 - The domain language (App, Instance, Title, Library, Candidate, Warning…) is defined in [GLOSSARY.md](GLOSSARY.md), and design decisions are recorded in [docs/adr](docs/adr).
