@@ -22,7 +22,7 @@ git switch -c feat/<feature>
 - **Title**: an imperative sentence in the style of the existing history, such as "Add arr history for SABnzbd's finished Downloads", without a `feat:` or `fix:` prefix. It becomes the commit subject on `main`.
 - **Body**: written with the `/pr` skill.
 - **CI**: `.github/workflows/ci.yml` runs `go vet` and `go test ./...` on the PR. A command that calls an App still needs its `TestIntegration…` case, run with `make integration` (see `docs/integration-tests.md`).
-- **Review**: no approval is required. An agent opens PRs but merges one only when the user explicitly asks.
+- **Review**: check a command's behaviour against `docs/cli-conventions.md`. No approval is required. An agent opens PRs but merges one only when the user explicitly asks.
 
 ## Merging
 
