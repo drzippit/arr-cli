@@ -472,6 +472,24 @@ func listed(t *testing.T, key string, id int, args ...string) bool {
 	return slices.ContainsFunc(records(t, args...), func(r map[string]any) bool { return r[key] == float64(id) })
 }
 
+// waitForCommands waits until inst has no command queued or running, such
+// as the refresh that adding a Title starts.
+func waitForCommands(t *testing.T, inst instanceDef) {
+	t.Helper()
+	ok := eventually(func() bool {
+		var cmds []struct{ Name, Status string }
+		if err := json.Unmarshal(apiGet(t, inst, "command"), &cmds); err != nil {
+			t.Fatal(err)
+		}
+		return !slices.ContainsFunc(cmds, func(c struct{ Name, Status string }) bool {
+			return c.Status == "queued" || c.Status == "started"
+		})
+	})
+	if !ok {
+		t.Fatalf("%s still has commands running after 60s", inst.name)
+	}
+}
+
 // eventually retries ok for up to 60s, for what an App does in the
 // background after a change.
 func eventually(ok func() bool) bool {
@@ -577,6 +595,9 @@ func TestIntegrationEditChangesMonitoringAndQuality(t *testing.T) {
 			inst := realInstanceFor(t, c.app)
 			useConfig(t, inst)
 			title := addTitle(t, inst, c.id, "HD-1080p")
+			// Adding a Title starts a refresh of it in the background, which
+			// saves the Title as it was before an edit that comes first.
+			waitForCommands(t, inst)
 
 			out, stderr, code := run(t, c.app, "edit", title, "--set-monitored=false", "--set-quality", "Any", "--yes")
 			if code != 0 {
