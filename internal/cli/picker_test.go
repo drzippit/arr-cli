@@ -13,7 +13,7 @@ import (
 // records what it was shown.
 func pickAllBut(t *testing.T, shown *[]string, drop ...string) {
 	t.Helper()
-	cli.SetPicker(t, func(_ string, options []string) ([]int, error) {
+	cli.SetPicker(t, func(_ string, options []string, _ bool) ([]int, error) {
 		*shown = options
 		var keep []int
 		for i, o := range options {
@@ -69,12 +69,12 @@ func TestHuntInATerminalLetsYouUntickTitles(t *testing.T) {
 func TestPickingNothingOrCancellingSendsNothing(t *testing.T) {
 	cases := []struct {
 		name string
-		pick func(string, []string) ([]int, error)
+		pick func(string, []string, bool) ([]int, error)
 		code int
 		want string
 	}{
-		{"untick everything", func(string, []string) ([]int, error) { return nil, nil }, 0, "nothing picked"},
-		{"cancel", func(string, []string) ([]int, error) { return nil, errors.New("cancelled") }, 1, "cancelled"},
+		{"untick everything", func(string, []string, bool) ([]int, error) { return nil, nil }, 0, "nothing picked"},
+		{"cancel", func(string, []string, bool) ([]int, error) { return nil, errors.New("cancelled") }, 1, "cancelled"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestNoPickerWithYesOrDryRun(t *testing.T) {
 	for _, flag := range []string{"--yes", "--dry-run"} {
 		srv, _ := fakeMediaAppForEdit(t, "sonarr", nil)
 		useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
-		cli.SetPicker(t, func(string, []string) ([]int, error) { t.Errorf("picker shown with %s", flag); return nil, nil })
+		cli.SetPicker(t, func(string, []string, bool) ([]int, error) { t.Errorf("picker shown with %s", flag); return nil, nil })
 
 		if _, stderr, code := run(t, "sonarr", "edit", "--all", "--set-quality", "Any", flag); code != 0 {
 			t.Errorf("%s: exit code %d, stderr %s", flag, code, stderr)

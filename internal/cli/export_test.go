@@ -69,9 +69,10 @@ func RunWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 }
 
 // SetPicker makes the CLI act as if it runs in a terminal, calling pick
-// whenever it would let the person untick some of options, all ticked to start
-// with, until t ends. pick returns the indexes left ticked.
-func SetPicker(t testing.TB, pick func(title string, options []string) ([]int, error)) {
+// whenever it would let the person tick or untick options, until t ends.
+// ticked says whether every option starts ticked or none does; pick returns
+// the indexes left ticked.
+func SetPicker(t testing.TB, pick func(title string, options []string, ticked bool) ([]int, error)) {
 	prev := newPicker
 	newPicker = func(io.Reader, io.Writer) picker { return pick }
 	t.Cleanup(func() { newPicker = prev })

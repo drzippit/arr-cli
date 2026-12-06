@@ -60,9 +60,10 @@ var newConfirmer = func(in io.Reader, out io.Writer) confirmer {
 	}
 }
 
-// picker lets the person at the terminal untick some of options, all ticked
-// to start with, and returns the indexes left ticked.
-type picker func(title string, options []string) ([]int, error)
+// picker lets the person at the terminal tick or untick options, every one
+// ticked to start with when ticked is set and none otherwise, and returns the
+// indexes left ticked.
+type picker func(title string, options []string, ticked bool) ([]int, error)
 
 // newPicker returns a picker that asks through in and out, or nil when
 // either is not a terminal. Tests replace it.
@@ -70,12 +71,14 @@ var newPicker = func(in io.Reader, out io.Writer) picker {
 	if !isTerminal(in) || !isTerminal(out) {
 		return nil
 	}
-	return func(title string, options []string) ([]int, error) {
+	return func(title string, options []string, ticked bool) ([]int, error) {
 		opts := make([]huh.Option[int], len(options))
-		picked := make([]int, len(options))
+		var picked []int
 		for i, o := range options {
-			opts[i] = huh.NewOption(o, i).Selected(true)
-			picked[i] = i
+			opts[i] = huh.NewOption(o, i).Selected(ticked)
+			if ticked {
+				picked = append(picked, i)
+			}
 		}
 		ms := huh.NewMultiSelect[int]().Title(title).Options(opts...).Value(&picked)
 		err := huh.NewForm(huh.NewGroup(ms)).WithInput(in).WithOutput(out).Run()

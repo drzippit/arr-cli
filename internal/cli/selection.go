@@ -126,6 +126,10 @@ type selection struct {
 	client *arrapi.Client
 	lib    library
 	titles []libraryRecord
+	// unchosen is set when nothing chose the Titles: no query, filter, stdin
+	// or --all. Only a command that lets the person pick from nothing gets
+	// such a Selection, and its picker starts with none ticked.
+	unchosen bool
 }
 
 // makeSelection makes the Selection of inst that args and filter ask for,
@@ -147,8 +151,10 @@ func makeSelection(cmd *cobra.Command, inst config.Instance, args []string, filt
 		if ids, err = readTitleIDs(cmd.InOrStdin(), inst); err != nil {
 			return selection{}, err
 		}
-	} else if err := guard.checkSelection(query, filter); err != nil {
-		return selection{}, err
+	}
+	unchosen := !fromStdin && query == "" && !filter.any() && !guard.all
+	if unchosen && !guard.pickFromNothing(cmd) {
+		return selection{}, errors.New("no query or filter, so this would act on the whole Library; pass --all if that is what you mean")
 	}
 	if err := filter.check([]config.Instance{inst}); err != nil {
 		return selection{}, err
@@ -174,7 +180,7 @@ func makeSelection(cmd *cobra.Command, inst config.Instance, args []string, filt
 			return selection{}, err
 		}
 	}
-	return selection{client: client, lib: lib, titles: selectTitles(titles, query, filter)}, nil
+	return selection{client: client, lib: lib, titles: selectTitles(titles, query, filter), unchosen: unchosen}, nil
 }
 
 // readTitleIDs reads TVDB or TMDB IDs from r: either the JSON array that arr
@@ -247,6 +253,9 @@ func titlesWithIDs(inst config.Instance, titles []libraryRecord, ids []int) ([]l
 // selectionGuard holds the flags that guard a Selection (ADR 0006).
 type selectionGuard struct {
 	yes, dryRun, all bool
+	// handPicked lets the person at a terminal pick from the whole Library
+	// without --all, starting with nothing ticked, as remove does.
+	handPicked bool
 }
 
 func (g *selectionGuard) addFlags(cmd *cobra.Command) {
@@ -264,13 +273,12 @@ func newMediaAppClient(inst config.Instance) (*arrapi.Client, error) {
 	return arrapi.New(inst.URL, key), nil
 }
 
-// checkSelection refuses to make the whole Library the Selection by
-// accident: with no query and no filter, --all must say so (ADR 0006).
-func (g selectionGuard) checkSelection(query string, f titleFilter) error {
-	if query == "" && !f.any() && !g.all {
-		return errors.New("no query or filter, so this would act on the whole Library; pass --all if that is what you mean")
-	}
-	return nil
+// pickFromNothing reports whether a Selection nothing chose may still go
+// ahead: only when the person at a terminal picks each Title by hand from
+// none ticked. Otherwise --all must say so, so leaving out a filter cannot
+// widen a Selection to the whole Library (ADR 0006).
+func (g selectionGuard) pickFromNothing(cmd *cobra.Command) bool {
+	return g.handPicked && !g.yes && !g.dryRun && newPicker(cmd.InOrStdin(), cmd.OutOrStdout()) != nil
 }
 
 // confirm asks question in a terminal, unless --yes was given. Without a
@@ -296,7 +304,7 @@ func (g selectionGuard) confirm(cmd *cobra.Command, question, refusal string) er
 
 // pick lets the person at the terminal untick Titles of sel before anything
 // happens. With --yes or --dry-run, or without a terminal, sel stays whole.
-func (g selectionGuard) pick(cmd *cobra.Command, sel []libraryRecord, title string) ([]libraryRecord, error) {
+func (g selectionGuard) pick(cmd *cobra.Command, sel []libraryRecord, a bulkAction) ([]libraryRecord, error) {
 	if g.yes || g.dryRun {
 		return sel, nil
 	}
@@ -304,11 +312,19 @@ func (g selectionGuard) pick(cmd *cobra.Command, sel []libraryRecord, title stri
 	if choose == nil {
 		return sel, nil
 	}
+	option := a.option
+	if option == nil {
+		option = libraryRecord.displayTitle
+	}
 	options := make([]string, len(sel))
 	for i, r := range sel {
-		options[i] = r.displayTitle()
+		options[i] = option(r)
 	}
-	picked, err := choose(title, options)
+	title := a.pickTitle
+	if a.unticked {
+		title = a.pickNoneTitle
+	}
+	picked, err := choose(title, options, !a.unticked)
 	if err != nil {
 		return nil, err
 	}
@@ -330,8 +346,14 @@ type bulkAction struct {
 	// verb and done say what it does, as in "this would hunt 2 Series" and
 	// "nothing hunted".
 	verb, done string
-	// pickTitle heads the picker.
-	pickTitle string
+	// pickTitle heads the picker when every Title starts ticked, and
+	// pickNoneTitle when none does.
+	pickTitle, pickNoneTitle string
+	// unticked starts the picker with no Title ticked.
+	unticked bool
+	// option, when set, is how the picker shows a Title; otherwise by its
+	// title and year.
+	option func(r libraryRecord) string
 	// question is the yes/no question about acting on titles, the ones left
 	// after the picker.
 	question func(titles []libraryRecord) string
@@ -363,7 +385,7 @@ func (g selectionGuard) settle(cmd *cobra.Command, inst config.Instance, titles 
 			return nil, err
 		}
 	}
-	titles, err := g.pick(cmd, titles, a.pickTitle)
+	titles, err := g.pick(cmd, titles, a)
 	if err != nil {
 		return nil, err
 	}
