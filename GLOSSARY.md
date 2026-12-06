@@ -60,7 +60,11 @@ _Avoid_: result, NZB, torrent (for the offer itself)
 
 **Hunt**:
 Asking a Media App to look through its indexers for Releases of the Titles in a Selection, and grab the best ones.
-_Avoid_: search (that finds Candidates), fetch, grab
+_Avoid_: search (that finds Candidates), fetch, grab (that is choosing the Release yourself)
+
+**Grab**:
+Asking a Media App to download one Release that you chose yourself, from those its indexers offer for one Movie, or one season or episode of a Series. Unlike a Hunt, where the App picks, a Grab can take a Release the App would have rejected.
+_Avoid_: interactive search, manual search, download (on its own)
 
 **Download**:
 One NZB or torrent that a Download Client is fetching or post-processing, or has finished with. The same Download can appear both in a Download Client and in the Media App that grabbed it.

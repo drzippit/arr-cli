@@ -8,8 +8,11 @@
 # folder. SABnzbd takes no API key from its environment, so its service
 # writes one into a new sabnzbd.ini before SABnzbd starts, along with
 # nntp-stub as its news server: a server with no articles, so a Download that
-# isn't paused fails within seconds and lands in SABnzbd's History. Nothing is
-# kept between runs.
+# isn't paused fails within seconds and lands in SABnzbd's History. The ini
+# also lets SABnzbd answer to the name sabnzbd and gives it the movies and tv
+# categories, so Sonarr and Radarr can send it what they grab.
+# newznab-stub is an indexer with a fixed set of Releases, which a test adds
+# to Sonarr or Radarr before searching it. Nothing is kept between runs.
 
 x-instance: &instance
   environment: &env
@@ -62,7 +65,7 @@ services:
       - -c
       - >-
         mkdir -p /config &&
-        printf '[misc]\napi_key = %s\n[servers]\n[[nntp-stub]]\nname = nntp-stub\nhost = nntp-stub\nport = 119\nconnections = 1\nenable = 1\n'
+        printf '[misc]\napi_key = %s\nhost_whitelist = sabnzbd\n[servers]\n[[nntp-stub]]\nname = nntp-stub\nhost = nntp-stub\nport = 119\nconnections = 1\nenable = 1\n[categories]\n[[*]]\nname = *\n[[movies]]\nname = movies\n[[tv]]\nname = tv\n'
         "$$SABNZBD_API_KEY" > /config/sabnzbd.ini &&
         exec /init
     ports:
@@ -81,3 +84,12 @@ services:
     healthcheck:
       <<: *health
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 119), 2)"]
+
+  newznab-stub:
+    image: python:3.13.18-alpine3.24
+    command: ["python", "-u", "/stub.py"]
+    volumes:
+      - ./newznab-stub/stub.py:/stub.py:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api?t=caps', timeout=2)"]

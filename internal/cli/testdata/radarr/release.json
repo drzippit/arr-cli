@@ -1,0 +1,276 @@
+[
+    {
+        "guid": "stub-Stub.Movie.2000.2160p.UHD.BluRay.x265-STUB-0",
+        "quality": {
+            "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "customFormats": [],
+        "customFormatScore": 0,
+        "qualityWeight": 2201,
+        "age": 400,
+        "ageHours": 9600.000228466084,
+        "ageMinutes": 576000.01370797,
+        "size": 62277025792,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Movie.2000.2160p.UHD.BluRay.x265-STUB",
+        "sceneSource": false,
+        "movieTitles": [
+            "Stub Movie"
+        ],
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "mappedMovieId": 2,
+        "approved": false,
+        "temporarilyRejected": false,
+        "rejected": true,
+        "tmdbId": 603,
+        "imdbId": 133093,
+        "rejections": [
+            "Importing after download will exceed available disk space"
+        ],
+        "publishDate": "2025-11-01T21:45:11Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Movie.2000.2160p.UHD.BluRay.x265-STUB.nzb",
+        "movieRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 0,
+        "edition": "",
+        "protocol": "usenet",
+        "indexerFlags": []
+    },
+    {
+        "guid": "stub-Stub.Movie.2000.1080p.BluRay.x264-STUB-1",
+        "quality": {
+            "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "customFormats": [],
+        "customFormatScore": 0,
+        "qualityWeight": 1801,
+        "age": 30,
+        "ageHours": 720.0002284774445,
+        "ageMinutes": 43200.013708646664,
+        "size": 12884901888,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Movie.2000.1080p.BluRay.x264-STUB",
+        "sceneSource": false,
+        "movieTitles": [
+            "Stub Movie"
+        ],
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "mappedMovieId": 2,
+        "approved": true,
+        "temporarilyRejected": false,
+        "rejected": false,
+        "tmdbId": 603,
+        "imdbId": 133093,
+        "rejections": [],
+        "publishDate": "2026-11-06T21:45:11Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Movie.2000.1080p.BluRay.x264-STUB.nzb",
+        "movieRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 1,
+        "edition": "",
+        "protocol": "usenet",
+        "indexerFlags": []
+    },
+    {
+        "guid": "stub-Stub.Movie.2000.1080p.WEB-DL.DD5.1.H.264-STUB-2",
+        "quality": {
+            "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "webdl",
+                "resolution": 1080,
+                "modifier": "none"
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "customFormats": [],
+        "customFormatScore": 0,
+        "qualityWeight": 1701,
+        "age": 0,
+        "ageHours": 5.000228478583334,
+        "ageMinutes": 300.01370871666666,
+        "size": 6442450944,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Movie.2000.1080p.WEB-DL.DD5.1.H.264-STUB",
+        "sceneSource": false,
+        "movieTitles": [
+            "Stub Movie"
+        ],
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "mappedMovieId": 2,
+        "approved": true,
+        "temporarilyRejected": false,
+        "rejected": false,
+        "tmdbId": 603,
+        "imdbId": 133093,
+        "rejections": [],
+        "publishDate": "2026-12-06T16:45:11Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Movie.2000.1080p.WEB-DL.DD5.1.H.264-STUB.nzb",
+        "movieRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 2,
+        "edition": "",
+        "protocol": "usenet",
+        "indexerFlags": []
+    },
+    {
+        "guid": "stub-Stub.Movie.2000.1080p.WEB-DL.DD5.1.H.264.SAMPLE-STUB-4",
+        "quality": {
+            "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "webdl",
+                "resolution": 1080,
+                "modifier": "none"
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "customFormats": [],
+        "customFormatScore": 0,
+        "qualityWeight": 1701,
+        "age": 10,
+        "ageHours": 240.0002284795,
+        "ageMinutes": 14400.01370877,
+        "size": 1048576,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Movie.2000.1080p.WEB-DL.DD5.1.H.264.SAMPLE-STUB",
+        "sceneSource": false,
+        "movieTitles": [
+            "Stub Movie"
+        ],
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "mappedMovieId": 2,
+        "approved": false,
+        "temporarilyRejected": false,
+        "rejected": true,
+        "tmdbId": 603,
+        "imdbId": 133093,
+        "rejections": [
+            "Sample"
+        ],
+        "publishDate": "2026-11-26T21:45:11Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Movie.2000.1080p.WEB-DL.DD5.1.H.264.SAMPLE-STUB.nzb",
+        "movieRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 3,
+        "edition": "",
+        "protocol": "usenet",
+        "indexerFlags": []
+    },
+    {
+        "guid": "stub-Stub.Movie.2000.720p.WEB-DL.DD5.1.H.264-STUB-3",
+        "quality": {
+            "quality": {
+                "id": 5,
+                "name": "WEBDL-720p",
+                "source": "webdl",
+                "resolution": 720,
+                "modifier": "none"
+            },
+            "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+            }
+        },
+        "customFormats": [],
+        "customFormatScore": 0,
+        "qualityWeight": 1401,
+        "age": 2,
+        "ageHours": 48.00022848227778,
+        "ageMinutes": 2880.0137089383334,
+        "size": 3221225472,
+        "indexerId": 1,
+        "indexer": "newznab-stub",
+        "releaseGroup": "STUB",
+        "releaseHash": "",
+        "title": "Stub.Movie.2000.720p.WEB-DL.DD5.1.H.264-STUB",
+        "sceneSource": false,
+        "movieTitles": [
+            "Stub Movie"
+        ],
+        "languages": [
+            {
+                "id": 1,
+                "name": "English"
+            }
+        ],
+        "mappedMovieId": 2,
+        "approved": true,
+        "temporarilyRejected": false,
+        "rejected": false,
+        "tmdbId": 603,
+        "imdbId": 133093,
+        "rejections": [],
+        "publishDate": "2026-12-04T21:45:11Z",
+        "downloadUrl": "http://newznab-stub:8080/nzb/Stub.Movie.2000.720p.WEB-DL.DD5.1.H.264-STUB.nzb",
+        "movieRequested": true,
+        "downloadAllowed": true,
+        "releaseWeight": 4,
+        "edition": "",
+        "protocol": "usenet",
+        "indexerFlags": []
+    }
+]

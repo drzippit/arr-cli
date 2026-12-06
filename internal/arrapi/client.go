@@ -35,6 +35,15 @@ func New(baseURL, apiKey string) *Client {
 	}
 }
 
+// WithTimeout returns a Client for the same Instance whose requests may take
+// up to d, for a request that waits on something slow, such as a search of
+// every indexer.
+func (c *Client) WithTimeout(d time.Duration) *Client {
+	slow := *c
+	slow.httpc = &http.Client{Timeout: d}
+	return &slow
+}
+
 // SystemStatus is the subset of /api/v3/system/status arr-cli uses.
 type SystemStatus struct {
 	AppName string `json:"appName"`
@@ -151,8 +160,8 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, into an
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
-		return &StatusError{Path: path, Code: resp.StatusCode}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		return &StatusError{Path: path, Code: resp.StatusCode, Message: appMessage(body)}
 	}
 	if err := json.NewDecoder(resp.Body).Decode(into); err != nil {
 		return fmt.Errorf("GET %s: decode response: %w", endpoint(path), err)
@@ -188,7 +197,7 @@ func (c *Client) post(ctx context.Context, path string, body, into any) error {
 			return fmt.Errorf("POST %s: %s", endpoint(path), strings.Join(reasons, "; "))
 		}
 	}
-	return &StatusError{Method: http.MethodPost, Path: path, Code: resp.StatusCode}
+	return &StatusError{Method: http.MethodPost, Path: path, Code: resp.StatusCode, Message: appMessage(respBody)}
 }
 
 // put sends body as JSON to path and expects 200 OK or 202 Accepted, the
@@ -351,18 +360,35 @@ func validationErrors(body []byte) []string {
 	return reasons
 }
 
+// appMessage reads the message an App gives with an error answer, such as
+// Radarr's "Couldn't find requested release in cache", or "".
+func appMessage(body []byte) string {
+	var answer struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &answer) != nil {
+		return ""
+	}
+	return answer.Message
+}
+
 // StatusError means the Instance answered, but not with the status the
-// request expects. Method is empty for GET.
+// request expects. Method is empty for GET. Message is what the App said
+// went wrong, when it said.
 type StatusError struct {
-	Method string
-	Path   string
-	Code   int
+	Method  string
+	Path    string
+	Code    int
+	Message string
 }
 
 func (e *StatusError) Error() string {
 	msg := fmt.Sprintf("%s %s: %d %s", cmp.Or(e.Method, http.MethodGet), endpoint(e.Path), e.Code, http.StatusText(e.Code))
 	if e.Code == http.StatusUnauthorized {
 		msg += " (check the API key)"
+	}
+	if e.Message != "" {
+		msg += ": " + e.Message
 	}
 	return msg
 }
@@ -671,4 +697,44 @@ func (c *Client) AddSeries(ctx context.Context, s NewSeries) (Series, error) {
 		AddOptions:       addOptions{Monitor: s.Monitor, SearchForMissingEpisodes: s.Search},
 	}, &added)
 	return added, err
+}
+
+// Release is one Release from /api/v3/release: something an indexer offers
+// to download for a Title, with what the App made of it. Title is the
+// Release's name, which the API calls its title.
+type Release struct {
+	GUID              string         `json:"guid"`
+	IndexerID         int            `json:"indexerId"`
+	Indexer           string         `json:"indexer"`
+	Title             string         `json:"title"`
+	Size              int64          `json:"size"`
+	PublishDate       time.Time      `json:"publishDate"`
+	Quality           ReleaseQuality `json:"quality"`
+	CustomFormatScore int            `json:"customFormatScore"`
+	// Protocol is usenet or torrent. Seeders is set only for a torrent.
+	Protocol string `json:"protocol"`
+	Seeders  *int   `json:"seeders"`
+	// Rejected says the App would not grab the Release itself, and
+	// Rejections says why.
+	Rejected   bool     `json:"rejected"`
+	Rejections []string `json:"rejections"`
+}
+
+// ReleaseQuality is the quality an App parsed from a Release's name.
+type ReleaseQuality struct {
+	Quality struct {
+		Name string `json:"name"`
+	} `json:"quality"`
+}
+
+// Name is the quality's name, such as WEBDL-1080p.
+func (q ReleaseQuality) Name() string { return q.Quality.Name }
+
+// MovieReleases asks a Radarr Instance's indexers for the Releases of the
+// Movie with this Library ID. The indexers are searched live, so this can
+// take a while: use a Client from WithTimeout.
+func (c *Client) MovieReleases(ctx context.Context, movieID int) ([]Release, error) {
+	var rs []Release
+	err := c.get(ctx, "release", url.Values{"movieId": {strconv.Itoa(movieID)}}, &rs)
+	return rs, err
 }
