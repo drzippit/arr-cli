@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +19,8 @@ import (
 var recordedReleases = time.Date(2026, 12, 6, 21, 45, 11, 0, time.UTC)
 
 // fakeMediaAppForReleases replays app's recorded responses, with handler in
-// front when it is set, and records the query of every Release search.
+// front when it is set, and records the query of every Release search. A
+// search for a season is answered with the season's recorded Releases.
 func fakeMediaAppForReleases(t *testing.T, app string, handler http.Handler) (*httptest.Server, *[]string) {
 	t.Helper()
 	var searches []string
@@ -28,6 +31,15 @@ func fakeMediaAppForReleases(t *testing.T, app string, handler http.Handler) (*h
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v3/release" {
 			searches = append(searches, r.URL.RawQuery)
+			if handler == nil && r.URL.Query().Has("seasonNumber") {
+				body, err := os.ReadFile(filepath.Join("testdata", app, "release_season.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Write(body)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	}))
@@ -293,13 +305,161 @@ func TestReleasesInATerminalAskWhichTitleWhenSeveralMatch(t *testing.T) {
 	}
 }
 
-func TestReleasesOfASeriesAreRefusedSoFar(t *testing.T) {
+func TestReleasesOfAnEpisode(t *testing.T) {
+	for _, args := range [][]string{
+		{"severance", "S01E01"},
+		{"severance", "s01e01"},
+		{"severance", "--season", "1", "--episode", "1"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			srv, searches := fakeMediaAppForReleases(t, "sonarr", nil)
+			useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+			out, stderr, code := run(t, append([]string{"sonarr", "releases", "--json"}, args...)...)
+
+			if code != 0 {
+				t.Fatalf("exit code %d, stderr: %s", code, stderr)
+			}
+			// 102 is the ID of Severance's first episode.
+			if len(*searches) != 1 || (*searches)[0] != "episodeId=102" {
+				t.Errorf("want one search for episode 102, got %v", *searches)
+			}
+			recs := decodeRecords(t, out)
+			if len(recs) != 5 {
+				t.Fatalf("want 5 Releases, got %d", len(recs))
+			}
+			r := recs[2]
+			for key, want := range map[string]any{
+				"title": "Severance", "tvdbId": float64(371980), "season": float64(1), "episode": float64(1),
+				"release": "Stub.Series.S01E01.1080p.WEB-DL.DD5.1.H.264-STUB", "rejected": false,
+			} {
+				if r[key] != want {
+					t.Errorf("%s: want %v, got %v", key, want, r[key])
+				}
+			}
+		})
+	}
+}
+
+func TestReleasesOfASeason(t *testing.T) {
+	for _, args := range [][]string{
+		{"severance", "S01"},
+		{"severance", "--season", "1"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			srv, searches := fakeMediaAppForReleases(t, "sonarr", nil)
+			useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+			out, stderr, code := run(t, append([]string{"sonarr", "releases", "--json"}, args...)...)
+
+			if code != 0 {
+				t.Fatalf("exit code %d, stderr: %s", code, stderr)
+			}
+			if len(*searches) != 1 || (*searches)[0] != "seasonNumber=1&seriesId=7" {
+				t.Errorf("want one search for season 1 of Severance (7), got %v", *searches)
+			}
+			recs := decodeRecords(t, out)
+			if len(recs) != 5 || recs[0]["release"] != "Stub.Series.S01.2160p.UHD.BluRay.x265-STUB" || recs[0]["season"] != float64(1) {
+				t.Errorf("want season 1's packs, got %v", recs)
+			}
+			if _, ok := recs[0]["episode"]; ok {
+				t.Errorf("a season's Release names an episode: %v", recs[0])
+			}
+		})
+	}
+}
+
+func TestReleasesOfASeriesFromAScriptNeedASeason(t *testing.T) {
 	srv, searches := fakeMediaAppForReleases(t, "sonarr", nil)
 	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
 
 	_, stderr, code := run(t, "sonarr", "releases", "severance")
 
-	if code != 1 || !strings.Contains(stderr, "not yet for a season or episode of a Series") || len(*searches) != 0 {
+	if code != 1 || !strings.Contains(stderr, "Severance (2022) is a Series: say which season or episode, as in S01E01, or --season 1 with or without --episode 1") || len(*searches) != 0 {
 		t.Errorf("exit code %d, %d searches, stderr %q", code, len(*searches), stderr)
+	}
+}
+
+func TestReleasesOfASeriesInATerminalAskForTheSeasonThenTheEpisode(t *testing.T) {
+	cases := []struct {
+		name          string
+		season, ep    int
+		wantSearch    string
+		wantEpisodes0 string
+	}{
+		{"an episode", 0, 2, "episodeId=103", "The whole season"},
+		{"the whole season", 0, 0, "seasonNumber=1&seriesId=7", "The whole season"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, searches := fakeMediaAppForReleases(t, "sonarr", nil)
+			useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+			var asked [][]string
+			cli.SetChooser(t, func(title string, options []string, selected int) (int, error) {
+				asked = append(asked, options)
+				if len(asked) == 1 {
+					if !slices.Equal(options, []string{"Season 1", "Season 2", "Specials"}) {
+						t.Errorf("seasons: %v", options)
+					}
+					return tc.season, nil
+				}
+				if len(options) != 10 || options[0] != tc.wantEpisodes0 || options[2] != "S01E02 · Half Loop" {
+					t.Errorf("episodes: %v", options)
+				}
+				return tc.ep, nil
+			})
+
+			_, stderr, code := run(t, "sonarr", "releases", "severance")
+
+			if code != 0 || len(asked) != 2 || len(*searches) != 1 || (*searches)[0] != tc.wantSearch {
+				t.Errorf("exit code %d, asked %d times, searches %v, stderr %q", code, len(asked), *searches, stderr)
+			}
+		})
+	}
+}
+
+func TestReleasesRefuseASeasonOrEpisodeTheTitleDoesNotHave(t *testing.T) {
+	cases := []struct {
+		app     string
+		args    []string
+		refusal string
+	}{
+		{"sonarr", []string{"severance", "S09"}, "Severance (2022) has no season 9"},
+		{"sonarr", []string{"severance", "S01E99"}, "Severance (2022) has no S01E99"},
+		{"sonarr", []string{"severance", "--episode", "1"}, "--episode needs --season"},
+		{"sonarr", []string{"severance", "S01E01", "--season", "1"}, "give the season once"},
+		{"radarr", []string{"matrix", "S01E01"}, "The Matrix (1999) is a Movie, which has no seasons or episodes"},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			srv, searches := fakeMediaAppForReleases(t, tc.app, nil)
+			useConfig(t, instanceDef{tc.app, tc.app, srv.URL, testAPIKey})
+
+			_, stderr, code := run(t, append([]string{tc.app, "releases"}, tc.args...)...)
+
+			if code != 1 || !strings.Contains(stderr, tc.refusal) || len(*searches) != 0 {
+				t.Errorf("exit code %d, %d searches, stderr %q", code, len(*searches), stderr)
+			}
+		})
+	}
+}
+
+func TestReleasesOfAnEpisodeSayWhichEpisodeWhenThereAreNone(t *testing.T) {
+	recorded := recordedHandler(t, "sonarr")
+	none := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v3/release" {
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte("[]"))
+			return
+		}
+		recorded.ServeHTTP(w, r)
+	})
+	srv, _ := fakeMediaAppForReleases(t, "sonarr", none)
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	_, stderr, code := run(t, "sonarr", "releases", "severance", "S01E02")
+
+	if code != 0 || !strings.Contains(stderr, "no Releases found for Severance (2022) S01E02") {
+		t.Errorf("exit code %d, stderr %q", code, stderr)
 	}
 }

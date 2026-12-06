@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,7 +22,8 @@ import (
 
 // releaseRecord is one Release an Instance's indexers offer for a Title. The
 // first fields say which Title it is for; TvdbID is set for Sonarr, TmdbID
-// for Radarr. Release is the Release's name.
+// for Radarr. Season is the season searched for, and Episode the episode,
+// when a single one was. Release is the Release's name.
 type releaseRecord struct {
 	Instance string     `json:"instance"`
 	App      config.App `json:"app"`
@@ -29,6 +31,8 @@ type releaseRecord struct {
 	Year     int        `json:"year,omitempty"`
 	TvdbID   int        `json:"tvdbId,omitempty"`
 	TmdbID   int        `json:"tmdbId,omitempty"`
+	Season   *int       `json:"season,omitempty"`
+	Episode  *int       `json:"episode,omitempty"`
 
 	Release           string    `json:"release"`
 	Quality           string    `json:"quality"`
@@ -50,12 +54,13 @@ type releaseRecord struct {
 // size (largest first) and by age (newest first).
 var releaseSorts = []string{"app", "size", "age"}
 
-// releaseSearch holds the flags that say how to search for Releases and in
-// what order to show them.
+// releaseSearch holds the flags that say what to search Releases for, how,
+// and in what order to show them. season and episode are -1 when not given.
 type releaseSearch struct {
-	sort    string
-	reverse bool
-	timeout time.Duration
+	season, episode int
+	sort            string
+	reverse         bool
+	timeout         time.Duration
 }
 
 // defaultReleaseTimeout is how long arr waits for an App's indexers to
@@ -63,6 +68,8 @@ type releaseSearch struct {
 const defaultReleaseTimeout = 2 * time.Minute
 
 func (s *releaseSearch) addFlags(cmd *cobra.Command) {
+	cmd.Flags().IntVar(&s.season, "season", -1, "for a Series, the season to search, as in --season 2")
+	cmd.Flags().IntVar(&s.episode, "episode", -1, "with --season, the episode to search, as in --season 2 --episode 7")
 	cmd.Flags().StringVar(&s.sort, "sort", "app", "the order of the Releases: app (the App's own), size (largest first) or age (newest first)")
 	cmd.Flags().BoolVar(&s.reverse, "reverse", false, "reverse the order")
 	cmd.Flags().DurationVar(&s.timeout, "timeout", defaultReleaseTimeout, "how long to wait for the indexers to answer")
@@ -81,8 +88,8 @@ func (s releaseSearch) check() error {
 func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	var search releaseSearch
 	cmd := &cobra.Command{
-		Use:   "releases title",
-		Short: "Show the Releases the indexers offer for one Title",
+		Use:   "releases title [S02E07]",
+		Short: "Show the Releases the indexers offer for one Movie, or one season or episode of a Series",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := search.check(); err != nil {
@@ -92,7 +99,7 @@ func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			target, err := releaseTargetFor(cmd, inst, client, args)
+			target, err := releaseTargetFor(cmd, inst, client, args, search)
 			if err != nil {
 				return err
 			}
@@ -110,22 +117,54 @@ func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	return cmd
 }
 
-// releaseTarget is what a Release search is for: one Title.
+// releaseTarget is what a Release search is for: one Movie, or one season
+// or episode of a Series. season is nil for a Movie, and episode for a
+// whole season; episodeID is the episode's ID when it is set.
 type releaseTarget struct {
-	title libraryRecord
+	title           libraryRecord
+	season, episode *int
+	episodeID       int
 }
 
-// describe names the target, as in "The Matrix (1999)".
-func (t releaseTarget) describe() string { return t.title.displayTitle() }
-
-// releaseTargetFor finds the Title in inst's Library that args, a query,
-// name. The query must match one Title, or one exactly; when it matches
-// several, a terminal asks which.
-func releaseTargetFor(cmd *cobra.Command, inst config.Instance, client *arrapi.Client, args []string) (releaseTarget, error) {
-	if inst.App == config.Sonarr {
-		return releaseTarget{}, errors.New("arr can search Releases for a Movie only so far, not yet for a season or episode of a Series")
+// describe names the target, as in "The Matrix (1999)", "Severance (2022)
+// season 1" or "Severance (2022) S01E07".
+func (t releaseTarget) describe() string {
+	switch {
+	case t.episode != nil:
+		return fmt.Sprintf("%s S%02dE%02d", t.title.displayTitle(), *t.season, *t.episode)
+	case t.season != nil:
+		return fmt.Sprintf("%s season %d", t.title.displayTitle(), *t.season)
 	}
-	lib := fetchLibraryWith(cmd.Context(), inst, client)
+	return t.title.displayTitle()
+}
+
+// episodeArg matches an episode as people write it, S02E07, or a season,
+// S02, in any case.
+var episodeArg = regexp.MustCompile(`(?i)^s(\d{1,4})(?:e(\d{1,4}))?$`)
+
+// releaseTargetFor finds what args and search name in inst's Library: a
+// Title by query, and for a Series a season or episode, given as a last
+// argument such as S02E07 or by --season and --episode. The query must match
+// one Title, or one exactly; when it matches several, a terminal asks which.
+// A Series with no season given is asked about in a terminal, and refused
+// from a script.
+func releaseTargetFor(cmd *cobra.Command, inst config.Instance, client *arrapi.Client, args []string, search releaseSearch) (releaseTarget, error) {
+	season, episode := search.season, search.episode
+	if m := episodeArg.FindStringSubmatch(args[len(args)-1]); m != nil && len(args) > 1 {
+		if season >= 0 || episode >= 0 {
+			return releaseTarget{}, fmt.Errorf("give the season once: as %s or with --season and --episode, not both", args[len(args)-1])
+		}
+		args = args[:len(args)-1]
+		season, _ = strconv.Atoi(m[1])
+		if m[2] != "" {
+			episode, _ = strconv.Atoi(m[2])
+		}
+	}
+	if episode >= 0 && season < 0 {
+		return releaseTarget{}, errors.New("--episode needs --season, as in --season 2 --episode 7")
+	}
+	ctx := cmd.Context()
+	lib := fetchLibraryWith(ctx, inst, client)
 	if lib.err != nil {
 		return releaseTarget{}, lib.err
 	}
@@ -133,7 +172,94 @@ func releaseTargetFor(cmd *cobra.Command, inst config.Instance, client *arrapi.C
 	if err != nil {
 		return releaseTarget{}, err
 	}
-	return releaseTarget{title: title}, nil
+	target := releaseTarget{title: title}
+	if inst.App == config.Radarr {
+		if season >= 0 {
+			return releaseTarget{}, fmt.Errorf("%s is a Movie, which has no seasons or episodes", title.displayTitle())
+		}
+		return target, nil
+	}
+	eps, err := client.Episodes(ctx, title.id)
+	if err != nil {
+		return releaseTarget{}, err
+	}
+	if season < 0 {
+		return askEpisode(cmd, target, eps)
+	}
+	if !slices.ContainsFunc(eps, func(e arrapi.Episode) bool { return e.SeasonNumber == season }) {
+		return releaseTarget{}, fmt.Errorf("%s has no season %d", title.displayTitle(), season)
+	}
+	target.season = &season
+	if episode < 0 {
+		return target, nil
+	}
+	i := slices.IndexFunc(eps, func(e arrapi.Episode) bool { return e.SeasonNumber == season && e.EpisodeNumber == episode })
+	if i < 0 {
+		return releaseTarget{}, fmt.Errorf("%s has no S%02dE%02d", title.displayTitle(), season, episode)
+	}
+	target.episode, target.episodeID = &episode, eps[i].ID
+	return target, nil
+}
+
+// askEpisode asks the person at the terminal which season of target's
+// Series to search, then which of its episodes or the whole season. Without
+// a terminal it refuses, since a Series cannot be searched whole.
+func askEpisode(cmd *cobra.Command, target releaseTarget, eps []arrapi.Episode) (releaseTarget, error) {
+	choose := newChooser(cmd.InOrStdin(), cmd.OutOrStdout())
+	if choose == nil {
+		return releaseTarget{}, fmt.Errorf("%s is a Series: say which season or episode, as in S01E01, or --season 1 with or without --episode 1",
+			target.title.displayTitle())
+	}
+	var seasons []int
+	for _, e := range eps {
+		if !slices.Contains(seasons, e.SeasonNumber) {
+			seasons = append(seasons, e.SeasonNumber)
+		}
+	}
+	// Specials, season 0, come last, after the seasons people mean.
+	slices.SortFunc(seasons, func(a, b int) int {
+		switch {
+		case a == 0:
+			return 1
+		case b == 0:
+			return -1
+		}
+		return a - b
+	})
+	if len(seasons) == 0 {
+		return releaseTarget{}, fmt.Errorf("%s has no episodes yet", target.title.displayTitle())
+	}
+	names := make([]string, len(seasons))
+	for i, n := range seasons {
+		names[i] = "Season " + strconv.Itoa(n)
+		if n == 0 {
+			names[i] = "Specials"
+		}
+	}
+	i, err := choose("Which season of "+target.title.displayTitle()+"?", names, 0)
+	if err != nil {
+		return releaseTarget{}, err
+	}
+	season := seasons[i]
+	target.season = &season
+	var inSeason []arrapi.Episode
+	for _, e := range eps {
+		if e.SeasonNumber == season {
+			inSeason = append(inSeason, e)
+		}
+	}
+	slices.SortFunc(inSeason, func(a, b arrapi.Episode) int { return a.EpisodeNumber - b.EpisodeNumber })
+	options := []string{"The whole season"}
+	for _, e := range inSeason {
+		options = append(options, fmt.Sprintf("S%02dE%02d · %s", e.SeasonNumber, e.EpisodeNumber, e.Title))
+	}
+	i, err = choose("Which episode of "+names[slices.Index(seasons, season)]+"?", options, 0)
+	if err != nil || i == 0 {
+		return target, err
+	}
+	e := inSeason[i-1]
+	target.episode, target.episodeID = &e.EpisodeNumber, e.ID
+	return target, nil
 }
 
 // oneTitle picks the one Title of titles that query names: the only one that
@@ -182,7 +308,14 @@ func searchReleases(cmd *cobra.Command, inst config.Instance, client *arrapi.Cli
 	var found []arrapi.Release
 	err := withSpinner(cmd.ErrOrStderr(), fmt.Sprintf("Asking %s's indexers for Releases of %s", inst.Name, target.describe()), func() error {
 		var err error
-		found, err = slow.MovieReleases(ctx, target.title.id)
+		switch {
+		case target.episode != nil:
+			found, err = slow.EpisodeReleases(ctx, target.episodeID)
+		case target.season != nil:
+			found, err = slow.SeasonReleases(ctx, target.title.id, *target.season)
+		default:
+			found, err = slow.MovieReleases(ctx, target.title.id)
+		}
 		return err
 	})
 	if err != nil {
@@ -218,6 +351,8 @@ func (t releaseTarget) record(inst config.Instance, r arrapi.Release) releaseRec
 		Year:              t.title.Year,
 		TvdbID:            t.title.TvdbID,
 		TmdbID:            t.title.TmdbID,
+		Season:            t.season,
+		Episode:           t.episode,
 		Release:           r.Title,
 		Quality:           r.Quality.Name(),
 		Size:              r.Size,

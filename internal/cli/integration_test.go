@@ -781,3 +781,54 @@ func TestIntegrationReleasesOfAMovie(t *testing.T) {
 		t.Errorf("want the sample Release rejected as one, got %v", recs)
 	}
 }
+
+// waitForEpisodes waits until Sonarr has fetched the episodes of the Series
+// with TVDB ID tvdbID, which it does a moment after the Series is added.
+func waitForEpisodes(t *testing.T, inst instanceDef, tvdbID int) {
+	t.Helper()
+	var series []struct{ ID, TvdbID int }
+	if err := json.Unmarshal(apiGet(t, inst, "series"), &series); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(series, func(s struct{ ID, TvdbID int }) bool { return s.TvdbID == tvdbID })
+	if i < 0 {
+		t.Fatalf("no Series with TVDB ID %d in %s", tvdbID, inst.name)
+	}
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(time.Second) {
+		var eps []struct{ ID int }
+		if err := json.Unmarshal(apiGet(t, inst, fmt.Sprintf("episode?seriesId=%d", series[i].ID)), &eps); err != nil {
+			t.Fatal(err)
+		}
+		if len(eps) > 0 {
+			return
+		}
+	}
+	t.Fatalf("Sonarr fetched no episodes of %d within a minute", tvdbID)
+}
+
+func TestIntegrationReleasesOfAnEpisodeAndASeason(t *testing.T) {
+	inst := realInstanceFor(t, "sonarr")
+	useConfig(t, inst)
+	ensureStubIndexer(t, inst)
+	title := addTitle(t, inst, 121361, "Any") // Game of Thrones
+	waitForEpisodes(t, inst, 121361)
+
+	for _, tc := range []struct {
+		args   []string
+		prefix string
+	}{
+		{[]string{"S01E01"}, "Stub.Series.S01E01."},
+		{[]string{"--season", "1"}, "Stub.Series.S01."},
+	} {
+		recs := records(t, append([]string{"sonarr", "releases", title, "--json"}, tc.args...)...)
+		if len(recs) != 5 {
+			t.Fatalf("%v: want newznab-stub's 5 Releases, got %d: %v", tc.args, len(recs), recs)
+		}
+		for _, r := range recs {
+			name, _ := r["release"].(string)
+			if r["tvdbId"] != float64(121361) || r["season"] != float64(1) || !strings.HasPrefix(name, tc.prefix) {
+				t.Errorf("%v: want a Release of %s season 1, got %v", tc.args, title, r)
+			}
+		}
+	}
+}

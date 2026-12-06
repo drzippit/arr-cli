@@ -40,6 +40,7 @@ func recordedHandler(t *testing.T, app string) http.Handler {
 		"/api/v3/qualityprofile": "qualityprofile.json",
 		"/api/v3/rootfolder":     "rootfolder.json",
 		"/api/v3/release":        "release.json",
+		"/api/v3/episode":        "episode.json",
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Api-Key") != testAPIKey {

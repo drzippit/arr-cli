@@ -738,3 +738,36 @@ func (c *Client) MovieReleases(ctx context.Context, movieID int) ([]Release, err
 	err := c.get(ctx, "release", url.Values{"movieId": {strconv.Itoa(movieID)}}, &rs)
 	return rs, err
 }
+
+// EpisodeReleases asks a Sonarr Instance's indexers for the Releases of the
+// episode with this ID. Like MovieReleases, it can take a while.
+func (c *Client) EpisodeReleases(ctx context.Context, episodeID int) ([]Release, error) {
+	var rs []Release
+	err := c.get(ctx, "release", url.Values{"episodeId": {strconv.Itoa(episodeID)}}, &rs)
+	return rs, err
+}
+
+// SeasonReleases asks a Sonarr Instance's indexers for the Releases of one
+// season of the Series with this Library ID. Like MovieReleases, it can take
+// a while.
+func (c *Client) SeasonReleases(ctx context.Context, seriesID, season int) ([]Release, error) {
+	var rs []Release
+	q := url.Values{"seriesId": {strconv.Itoa(seriesID)}, "seasonNumber": {strconv.Itoa(season)}}
+	err := c.get(ctx, "release", q, &rs)
+	return rs, err
+}
+
+// Episode is one episode of a Series, from Sonarr's /api/v3/episode.
+type Episode struct {
+	ID            int    `json:"id"`
+	SeasonNumber  int    `json:"seasonNumber"`
+	EpisodeNumber int    `json:"episodeNumber"`
+	Title         string `json:"title"`
+}
+
+// Episodes fetches every episode of the Series with this Library ID.
+func (c *Client) Episodes(ctx context.Context, seriesID int) ([]Episode, error) {
+	var eps []Episode
+	err := c.get(ctx, "episode", url.Values{"seriesId": {strconv.Itoa(seriesID)}}, &eps)
+	return eps, err
+}
