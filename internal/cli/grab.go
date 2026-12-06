@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/drzippit/arr-cli/internal/arrapi"
+	"github.com/drzippit/arr-cli/internal/config"
+)
+
+// newGrabCmd builds `arr <instance> grab`, which asks a Media App to
+// download one Release chosen by hand: `grab -` takes it from releases
+// --json on stdin.
+func newGrabCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
+	var (
+		search releaseSearch
+		yes    bool
+	)
+	cmd := &cobra.Command{
+		Use:   "grab title [S02E07] | grab -",
+		Short: "Grab one Release you choose, even one the App would reject",
+		Args:  cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 || args[0] != "-" {
+				return fmt.Errorf("pipe one Release from arr %s releases %s --json into arr %s grab -",
+					inst.Name, strings.Join(args, " "), inst.Name)
+			}
+			rec, err := readRelease(cmd.InOrStdin(), inst)
+			if err != nil {
+				return err
+			}
+			if rec.Rejected && !yes {
+				return fmt.Errorf("%s rejected this Release: %s; pass --yes to grab it anyway", inst.Name, strings.Join(rec.Rejections, "; "))
+			}
+			client, err := newMediaAppClient(inst)
+			if err != nil {
+				return err
+			}
+			if err := requireSupportedVersion(cmd.Context(), inst, client); err != nil {
+				return err
+			}
+			return grab(cmd, inst, client, rec, search, flags)
+		},
+	}
+	search.addFlags(cmd)
+	cmd.Flags().BoolVar(&yes, "yes", false, "grab a Release the App rejected without asking")
+	return cmd
+}
+
+// grab asks inst's App to download rec, then shows it and says it is in the
+// Queue.
+func grab(cmd *cobra.Command, inst config.Instance, client *arrapi.Client, rec releaseRecord, search releaseSearch, flags *globalFlags) error {
+	err := client.WithTimeout(search.timeout).Grab(cmd.Context(), rec.GUID, rec.IndexerID)
+	var se *arrapi.StatusError
+	switch {
+	case errors.As(err, &se) && se.Code == http.StatusNotFound:
+		return fmt.Errorf("%s no longer has this Release (%s); run arr %s releases again and grab from the new list",
+			inst.Name, se.Message, inst.Name)
+	case err != nil:
+		return err
+	}
+	if err := renderReleases(cmd.OutOrStdout(), []releaseRecord{rec}, flags.json); err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "arr: grabbed %s; it is in %s's Queue\n", rec.Release, inst.Name)
+	return nil
+}
+
+// readRelease reads one Release from r as arr releases --json prints it for
+// inst: one record, or a list holding one.
+func readRelease(r io.Reader, inst config.Instance) (releaseRecord, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return releaseRecord{}, err
+	}
+	data = bytes.TrimSpace(data)
+	if len(data) == 0 {
+		return releaseRecord{}, fmt.Errorf("stdin is empty; pipe one Release from arr %s releases --json", inst.Name)
+	}
+	notOne := fmt.Errorf("stdin is not a Release as arr releases --json prints it")
+	var rec releaseRecord
+	if data[0] == '[' {
+		var recs []releaseRecord
+		if err := json.Unmarshal(data, &recs); err != nil {
+			return releaseRecord{}, fmt.Errorf("%w: %v", notOne, err)
+		}
+		if len(recs) != 1 {
+			return releaseRecord{}, fmt.Errorf("stdin has %d Releases; grab takes one, as from jq '.[0]'", len(recs))
+		}
+		rec = recs[0]
+	} else if err := json.Unmarshal(data, &rec); err != nil {
+		return releaseRecord{}, fmt.Errorf("%w: %v", notOne, err)
+	}
+	if rec.GUID == "" || rec.IndexerID == 0 {
+		return releaseRecord{}, fmt.Errorf("%w: it has no guid and indexerId", notOne)
+	}
+	// A record without its Instance is taken to be from inst, as for edit.
+	if rec.Instance != "" && rec.Instance != inst.Name {
+		return releaseRecord{}, fmt.Errorf("stdin has a Release from Instance %q, not %s; only that Instance can grab it", rec.Instance, inst.Name)
+	}
+	return rec, nil
+}

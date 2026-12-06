@@ -771,3 +771,12 @@ func (c *Client) Episodes(ctx context.Context, seriesID int) ([]Episode, error) 
 	err := c.get(ctx, "episode", url.Values{"seriesId": {strconv.Itoa(seriesID)}}, &eps)
 	return eps, err
 }
+
+// Grab asks the App to download the Release with this guid from the indexer
+// with this ID. The App takes it from its cache of recent searches, so it
+// must have searched for the Release lately; when it no longer has it, the
+// error is a StatusError with code 404.
+func (c *Client) Grab(ctx context.Context, guid string, indexerID int) error {
+	var grabbed struct{}
+	return c.post(ctx, "release", map[string]any{"guid": guid, "indexerId": indexerID}, &grabbed)
+}

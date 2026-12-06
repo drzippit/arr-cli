@@ -149,13 +149,14 @@ arr radarr-4k status    # just radarr-4k
 | `arr <instance> hunt [query]` | Ask Sonarr or Radarr to look through its indexers for Releases of many Titles at once, as its own search button does. Unlike `search`, which finds Titles to add, `hunt` looks for something to download. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> remove [query]` | Remove many Titles from the Library at once. Their files stay on disk unless you pass `--delete-files`; `--exclude` keeps import lists from adding them back. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> releases <title> [S02E07]` | The Releases the indexers offer for one Movie, or one season (`S02`, `--season 2`) or episode (`S02E07`, `--season 2 --episode 7`) of a Series, as the App's interactive search shows them; a terminal asks for the season and episode when they are left out, with rejected ones dimmed under the App's reasons. `--sort size` (largest first) or `--sort age` (newest first) and `--reverse` change the order; `--timeout 5m` waits longer than the default 2 minutes for slow indexers. |
+| `arr <instance> grab -` | Grab one Release piped in from `releases --json`, as in `arr radarr releases heat --json \| jq '.[0]' \| arr radarr grab -`. A Release the App rejected needs `--yes` as well. |
 | `arr <sonarr> add [query]` | Add a Series. See [Adding Titles](#adding-titles). |
 | `arr <radarr> add [query]` | Add a Movie. See [Adding Titles](#adding-titles). |
 | `arr config add` | Add an Instance to the config, after checking `arr` can reach it. |
 | `arr config list` | The Instances in the config, with API keys hidden. |
 | `arr completion <shell>` | A completion script for fish, zsh or bash. |
 
-`calendar`, `list`, `search`, `releases`, `add`, `edit`, `hunt` and `remove` are about Titles, so they leave SABnzbd out, and a SABnzbd Instance has only `status`, `queue` and `history`. `history` covers SABnzbd only.
+`calendar`, `list`, `search`, `releases`, `grab`, `add`, `edit`, `hunt` and `remove` are about Titles, so they leave SABnzbd out, and a SABnzbd Instance has only `status`, `queue` and `history`. `history` covers SABnzbd only.
 
 Every command takes `--json` to print JSON instead of a table, and `--help` for its flags.
 
