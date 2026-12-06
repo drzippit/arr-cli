@@ -663,12 +663,20 @@ func TestIntegrationRemoveWithDeleteFilesAndExcludeAddsAnExclusion(t *testing.T)
 			if listed(t, c.key, c.id, c.app, "list", "--json") {
 				t.Errorf("after remove, list should not show %s", title)
 			}
+			// The App adds the exclusion once the Title is gone, in the
+			// background, so it may take a moment to show up.
 			var excluded []map[string]any
-			if err := json.Unmarshal(apiGet(t, inst, c.exclusions), &excluded); err != nil {
-				t.Fatal(err)
-			}
-			if !slices.ContainsFunc(excluded, func(e map[string]any) bool { return e[c.key] == float64(c.id) }) {
-				t.Errorf("want an Import List Exclusion for %s, got %v", title, excluded)
+			for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(250 * time.Millisecond) {
+				if err := json.Unmarshal(apiGet(t, inst, c.exclusions), &excluded); err != nil {
+					t.Fatal(err)
+				}
+				if slices.ContainsFunc(excluded, func(e map[string]any) bool { return e[c.key] == float64(c.id) }) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Errorf("want an Import List Exclusion for %s within 10s, got %v", title, excluded)
+					break
+				}
 			}
 		})
 	}
