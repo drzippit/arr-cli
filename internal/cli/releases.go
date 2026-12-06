@@ -55,7 +55,8 @@ type releaseRecord struct {
 var releaseSorts = []string{"app", "size", "age"}
 
 // releaseSearch holds the flags that say what to search Releases for, how,
-// and in what order to show them. season and episode are -1 when not given.
+// and in what order to show them. season and episode are -1 when not given;
+// only a Sonarr Instance has those flags.
 type releaseSearch struct {
 	season, episode int
 	sort            string
@@ -67,16 +68,27 @@ type releaseSearch struct {
 // answer a Release search.
 const defaultReleaseTimeout = 2 * time.Minute
 
-func (s *releaseSearch) addFlags(cmd *cobra.Command) {
-	cmd.Flags().IntVar(&s.season, "season", -1, "for a Series, the season to search, as in --season 2")
-	cmd.Flags().IntVar(&s.episode, "episode", -1, "with --season, the episode to search, as in --season 2 --episode 7")
+// addFlags gives cmd the flags; --season and --episode only for app's
+// Instances when app is Sonarr, since a Movie has neither.
+func (s *releaseSearch) addFlags(cmd *cobra.Command, app config.App) {
+	if app == config.Sonarr {
+		cmd.Flags().IntVar(&s.season, "season", 0, "the season to search, as in --season 2")
+		cmd.Flags().IntVar(&s.episode, "episode", 0, "with --season, the episode to search, as in --season 2 --episode 7")
+	}
 	cmd.Flags().StringVar(&s.sort, "sort", "app", "the order of the Releases: app (the App's own), size (largest first) or age (newest first)")
 	cmd.Flags().BoolVar(&s.reverse, "reverse", false, "reverse the order")
 	cmd.Flags().DurationVar(&s.timeout, "timeout", defaultReleaseTimeout, "how long to wait for the indexers to answer")
 }
 
-// check says why the flags cannot be used, if they cannot.
-func (s releaseSearch) check() error {
+// check says why the flags cannot be used, if they cannot, and marks
+// --season and --episode as not given when cmd did not get them.
+func (s *releaseSearch) check(cmd *cobra.Command) error {
+	if !cmd.Flags().Changed("season") {
+		s.season = -1
+	}
+	if !cmd.Flags().Changed("episode") {
+		s.episode = -1
+	}
 	if !slices.Contains(releaseSorts, s.sort) {
 		return fmt.Errorf("--sort %q is not one of %s", s.sort, strings.Join(releaseSorts, ", "))
 	}
@@ -88,11 +100,12 @@ func (s releaseSearch) check() error {
 func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	var search releaseSearch
 	cmd := &cobra.Command{
-		Use:   "releases title [S02E07]",
-		Short: "Show the Releases the indexers offer for one Movie, or one season or episode of a Series",
-		Args:  cobra.MinimumNArgs(1),
+		Use:     "releases title" + episodeUsage(inst.App),
+		Short:   "Show the Releases the indexers offer for " + releaseSubject(inst.App),
+		Example: releasesExample(inst),
+		Args:    cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := search.check(); err != nil {
+			if err := search.check(cmd); err != nil {
 				return err
 			}
 			client, err := newMediaAppClient(inst)
@@ -114,8 +127,32 @@ func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			return renderReleases(cmd.OutOrStdout(), recs, flags.json)
 		},
 	}
-	search.addFlags(cmd)
+	search.addFlags(cmd, inst.App)
 	return cmd
+}
+
+// episodeUsage gives what a command's usage adds after a Title for app's
+// Instances: a season or episode for Sonarr, nothing for Radarr.
+func episodeUsage(app config.App) string {
+	if app == config.Sonarr {
+		return " [S02E07]"
+	}
+	return ""
+}
+
+// releaseSubject says what app's Releases are searched for.
+func releaseSubject(app config.App) string {
+	if app == config.Sonarr {
+		return "one season or episode of a Series"
+	}
+	return "one Movie"
+}
+
+func releasesExample(inst config.Instance) string {
+	if inst.App == config.Sonarr {
+		return fmt.Sprintf("  arr %[1]s releases severance S02E07\n  arr %[1]s releases severance --season 2 --sort size", inst.Name)
+	}
+	return fmt.Sprintf("  arr %[1]s releases heat --sort size\n  arr %[1]s releases heat --sort age --json", inst.Name)
 }
 
 // releaseTarget is what a Release search is for: one Movie, or one season
