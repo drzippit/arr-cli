@@ -619,7 +619,7 @@ func TestIntegrationRemoveTakesTitlesOutOfTheLibrary(t *testing.T) {
 		app, key string
 		id       int
 	}{
-		{"radarr", "tmdbId", 949},   // Heat
+		{"radarr", "tmdbId", 238},   // The Godfather
 		{"sonarr", "tvdbId", 72173}, // Arrested Development
 	}
 	for _, c := range cases {
