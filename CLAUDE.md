@@ -20,4 +20,4 @@ A command that calls an App gets a `TestIntegration…` case when it is added or
 
 ### Branches and PRs
 
-`main` takes changes only through squash-merged PRs from `feat/<feature>`, `fix/<fix>` or `chore/<chore>` branches, and git hooks enforce it. Merge a PR only when the user asks. See `docs/agents/branching.md`.
+`main` takes changes only through squash-merged PRs from `feat/<feature>`, `fix/<fix>` or `chore/<chore>` branches, and git hooks enforce it. Merge a PR only when the user asks. Before tagging a version with new features, bring the README up to date. See `docs/agents/branching.md`.

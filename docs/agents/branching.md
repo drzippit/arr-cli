@@ -21,6 +21,7 @@ git switch -c feat/<feature>
 
 - **Title**: an imperative sentence in the style of the existing history, such as "Add arr history for SABnzbd's finished Downloads", without a `feat:` or `fix:` prefix. It becomes the commit subject on `main`.
 - **Body**: written with the `/pr` skill.
+- **README**: a `feat/` PR updates the README for what it adds, so there's little left to catch before a release.
 - **CI**: `.github/workflows/ci.yml` runs `go vet` and `go test ./...` on the PR. A command that calls an App still needs its `TestIntegration…` case, run with `make integration` (see `docs/integration-tests.md`).
 - **Review**: check a command's behaviour against `docs/cli-conventions.md`. No approval is required. An agent opens PRs but merges one only when the user explicitly asks.
 
@@ -46,7 +47,13 @@ After a PR lands, the next branch still holds that PR's commits while `main` hol
 
 Tag only commits on `main`. The Release workflow fails a tag that is not on `main`, or that is not SemVer (ADR 0004), and runs the integration tests before publishing.
 
-A new arr version needs no README change: the install steps look up the latest release themselves, and the release badge reads it from GitHub. So no "Point the README at …" PR follows a tag, and each GitHub release's notes list only the changes it ships.
+**Before tagging a version that brings anything besides bug fixes**, bring the README up to date with it:
+
+1. List what the version ships: `git log --oneline $(git describe --tags --abbrev=0)..main`.
+2. For every change a user can notice (a command, flag, behaviour, output or dev target), check that the README tells of it in each place it belongs: the intro, Features, Quick start, the Commands table, the command's own section, In scripts, Supported App versions and Development.
+3. Fix what's missing in a `chore/readme-…` PR, and tag only after it's merged, so the release's commit has the README that describes it.
+
+A version with only bug fixes skips this unless a fix changes what the README says. The install steps and the release badge find the latest release themselves, so no PR is needed just to name the new version.
 
 ## How main is kept locked
 
