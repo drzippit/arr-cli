@@ -469,13 +469,13 @@ func TestReleaseCommandsHelpSpeaksOfSeasonsOnlyForSonarr(t *testing.T) {
 		app, command string
 		want, never  []string
 	}{
-		{"radarr", "releases", []string{"releases title [flags]", "one Movie", "arr radarr releases heat --sort size"},
+		{"radarr", "releases", []string{"releases [title] [flags]", "one Movie", "arr radarr releases heat --sort size"},
 			[]string{"S02E07", "--season", "--episode", "Series", "-1"}},
-		{"radarr", "grab", []string{"grab (title | -) [flags]", "arr radarr releases heat --json | jq '.[0]' | arr radarr grab -"},
+		{"radarr", "grab", []string{"grab ([title] | -) [flags]", "arr radarr releases heat --json | jq '.[0]' | arr radarr grab -"},
 			[]string{"S02E07", "--season", "--episode", "Series", "-1"}},
-		{"sonarr", "releases", []string{"releases title [S02E07] [flags]", "one season or episode of a Series", "--season int", "--episode int", "arr sonarr releases severance S02E07"},
+		{"sonarr", "releases", []string{"releases [title [S02E07]] [flags]", "one season or episode of a Series", "--season int", "--episode int", "arr sonarr releases severance S02E07"},
 			[]string{"Movie", "(default -1)"}},
-		{"sonarr", "grab", []string{"grab (title [S02E07] | -) [flags]", "--season int", "arr sonarr grab severance S02"},
+		{"sonarr", "grab", []string{"grab ([title [S02E07]] | -) [flags]", "--season int", "arr sonarr grab severance S02"},
 			[]string{"Movie", "(default -1)"}},
 	}
 	for _, tc := range cases {
@@ -509,5 +509,20 @@ func TestReleasesOfAMovieRefuseSeasonFlags(t *testing.T) {
 
 	if code != 1 || !strings.Contains(stderr, "unknown flag: --season") || len(*searches) != 0 {
 		t.Errorf("exit code %d, %d searches, stderr %q", code, len(*searches), stderr)
+	}
+}
+
+func TestReleasesTakeAnEpisodeAfterATitleOfSeveralWords(t *testing.T) {
+	srv, searches := fakeMediaAppForReleases(t, "sonarr", nil)
+	useConfig(t, instanceDef{"sonarr", "sonarr", srv.URL, testAPIKey})
+
+	// The recorded episodes answer for any Series, so S01E01 is 102 here too.
+	out, stderr, code := run(t, "sonarr", "releases", "twin", "peaks", "S01E01", "--json")
+
+	if code != 0 || len(*searches) != 1 || (*searches)[0] != "episodeId=102" {
+		t.Fatalf("exit code %d, searches %v, stderr %q", code, *searches, stderr)
+	}
+	if recs := decodeRecords(t, out); recs[0]["title"] != "Twin Peaks" {
+		t.Errorf("want Twin Peaks' Releases, got %v", recs[0]["title"])
 	}
 }

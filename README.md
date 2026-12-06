@@ -149,8 +149,8 @@ arr radarr-4k status    # just radarr-4k
 | `arr <instance> edit [query]` | Change many Titles at once: `--set-monitored=true\|false` and `--set-quality <profile>`. The query and `list`'s filters choose which. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> hunt [query]` | Ask Sonarr or Radarr to look through its indexers for Releases of many Titles at once, as its own search button does. Unlike `search`, which finds Titles to add, `hunt` looks for something to download. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> remove [query]` | Remove many Titles from the Library at once. Their files stay on disk unless you pass `--delete-files`; `--exclude` keeps import lists from adding them back. See [Changing many Titles](#changing-many-titles). |
-| `arr <instance> releases <title> [S02E07]` | The Releases the indexers offer for one Movie, or one season (`S02`, `--season 2`) or episode (`S02E07`, `--season 2 --episode 7`) of a Series, as the App's interactive search shows them; a terminal asks for the season and episode when they are left out, with rejected ones dimmed under the App's reasons. `--sort size` (largest first) or `--sort age` (newest first) and `--reverse` change the order; `--timeout 5m` waits longer than the default 2 minutes for slow indexers. |
-| `arr <instance> grab <title> [S02E07]` | Pick one Release of a Movie, season or episode and Grab it, even one the App would reject. See [Choosing a Release](#choosing-a-release). From a script, `grab -` takes one Release from `releases --json` on stdin. |
+| `arr <instance> releases [title] [S02E07]` | The Releases the indexers offer for one Movie, or one season (`S02`, `--season 2`) or episode (`S02E07`, `--season 2 --episode 7`) of a Series, as the App's interactive search shows them, with rejected ones dimmed under the App's reasons. A terminal asks for the Title, season and episode when they are left out. `--sort size` (largest first) or `--sort age` (newest first) and `--reverse` change the order; `--timeout 5m` waits longer than the default 2 minutes for slow indexers. |
+| `arr <instance> grab [title] [S02E07]` | Pick one Release of a Movie, season or episode and Grab it, even one the App would reject. See [Choosing a Release](#choosing-a-release). From a script, `grab -` takes one Release from `releases --json` on stdin. |
 | `arr <sonarr> add [query]` | Add a Series. See [Adding Titles](#adding-titles). |
 | `arr <radarr> add [query]` | Add a Movie. See [Adding Titles](#adding-titles). |
 | `arr config add` | Add an Instance to the config, after checking `arr` can reach it. |
@@ -211,10 +211,11 @@ arr sonarr list --json --monitored | jq '[.[] | select(.seasons > 5)]' | arr son
 arr radarr releases heat --sort size                 # every Release the indexers offer, largest first
 arr sonarr releases severance S02E07                 # one episode; S02 or --season 2 for a whole season
 arr radarr grab heat                                 # pick one and Grab it
+arr sonarr grab                                      # pick the Series, season and episode too
 arr radarr releases heat --json | jq '[.[] | select(.quality == "Bluray-1080p")][0]' | arr radarr grab -
 ```
 
-`hunt` lets the App pick the best Release. `releases` and `grab` let you pick it yourself, as the App's interactive search does. The App searches its indexers live, so it can take a while: arr shows a spinner and gives up after 2 minutes, or what `--timeout` says. Sonarr can't search a whole Series, so name a season or an episode. In a terminal, arr asks for them when you leave them out.
+`hunt` lets the App pick the best Release. `releases` and `grab` let you pick it yourself, as the App's interactive search does. The App searches its indexers live, so it can take a while: arr shows a spinner and gives up after 2 minutes, or what `--timeout` says. Sonarr can't search a whole Series, so name a season or an episode. In a terminal, arr asks for whatever you leave out, the Title included: with no title it lists the whole Library to pick from. TAB completes the title from the Instance's Library.
 
 `releases` shows each Release's name, quality, size, age, indexer and custom format score, and seeders when it is a torrent, in the App's order. A Release the App would not grab itself is dimmed, with the App's reasons under it, such as `✗ Sample`.
 
@@ -242,7 +243,7 @@ arr completion zsh > "${fpath[1]}/_arr"
 arr completion bash > ~/.local/share/bash-completion/completions/arr
 ```
 
-Completion offers the top-level commands and your Instance names (`arr ra<TAB>`), then each Instance's commands (`arr radarr <TAB>`).
+Completion offers the top-level commands and your Instance names (`arr ra<TAB>`), then each Instance's commands (`arr radarr <TAB>`). For `releases` and `grab` it also completes the title from the Instance's Library (`arr radarr grab Pro<TAB>` gives `Project\ Hail\ Mary`), asking the Instance as you press TAB; when it doesn't answer within 3 seconds, it offers nothing.
 
 ## Supported App versions
 
