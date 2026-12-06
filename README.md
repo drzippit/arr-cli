@@ -10,7 +10,7 @@
 
 **Run your self-hosted \*arr media stack from the terminal.**
 
-`arr` talks to every Sonarr, Radarr and SABnzbd you run at once. Check that they're all healthy, watch what's downloading and see what's due this month, search your Libraries, add new Series and Movies, and change, hunt for or remove many of them at once, without opening a single web UI. Every command prints a readable table in a terminal and clean JSON for scripts.
+`arr` talks to every Sonarr, Radarr and SABnzbd you run at once. Check that they're all healthy, watch what's downloading and see what's due this month, search your Libraries, add new Series and Movies, change, hunt for or remove many of them at once, and pick a Release to grab by hand, without opening a single web UI. Every command prints a readable table in a terminal and clean JSON for scripts.
 
 ```
 $ arr status
@@ -29,9 +29,10 @@ $ arr status
 - **Downloads in one place.** `arr queue` shows each Download once, with the Title Sonarr or Radarr grabbed it for and SABnzbd's live progress; `--watch` keeps it on screen. `arr history` shows what SABnzbd finished or failed.
 - **One Instance by name.** `arr sonarr-4k queue` works on just that one, so a command that changes something always names what it changes.
 - **Add Series and Movies.** Search, pick a Candidate, and add it with your usual quality profile and root folder, interactively or fully from a script.
+- **Choose a Release by hand.** `arr radarr releases heat` lists what the indexers offer, rejected ones included, and `arr radarr grab heat` lets you sort them by size or age and Grab the one you want.
 - **Many Titles at once.** Filter a Library by `--missing`, `--unmonitored`, `--quality` or `--status`, then `edit` their monitoring or quality profile, `hunt` for Releases of them, or `remove` them, with a preview, a picker and a confirm before anything changes.
 - **A month at a glance.** `arr calendar` draws the episodes and Movie releases due this month as a grid in your terminal.
-- **Made for scripts too.** `--json` on every command, `--plain` lists, IDs on stdin for `edit`, `hunt` and `remove`, no prompts when there's no terminal, and a non-zero exit code when an Instance can't be reached.
+- **Made for scripts too.** `--json` on every command, `--plain` lists, IDs on stdin for `edit`, `hunt` and `remove`, a Release on stdin for `grab`, no prompts when there's no terminal, and a non-zero exit code when an Instance can't be reached.
 - **Shell completion** for fish, zsh and bash, including the names of your Instances.
 
 ## Install
@@ -149,7 +150,7 @@ arr radarr-4k status    # just radarr-4k
 | `arr <instance> hunt [query]` | Ask Sonarr or Radarr to look through its indexers for Releases of many Titles at once, as its own search button does. Unlike `search`, which finds Titles to add, `hunt` looks for something to download. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> remove [query]` | Remove many Titles from the Library at once. Their files stay on disk unless you pass `--delete-files`; `--exclude` keeps import lists from adding them back. See [Changing many Titles](#changing-many-titles). |
 | `arr <instance> releases <title> [S02E07]` | The Releases the indexers offer for one Movie, or one season (`S02`, `--season 2`) or episode (`S02E07`, `--season 2 --episode 7`) of a Series, as the App's interactive search shows them; a terminal asks for the season and episode when they are left out, with rejected ones dimmed under the App's reasons. `--sort size` (largest first) or `--sort age` (newest first) and `--reverse` change the order; `--timeout 5m` waits longer than the default 2 minutes for slow indexers. |
-| `arr <instance> grab -` | Grab one Release piped in from `releases --json`, as in `arr radarr releases heat --json \| jq '.[0]' \| arr radarr grab -`. A Release the App rejected needs `--yes` as well. |
+| `arr <instance> grab <title> [S02E07]` | Pick one Release of a Movie, season or episode and Grab it, even one the App would reject. See [Choosing a Release](#choosing-a-release). From a script, `grab -` takes one Release from `releases --json` on stdin. |
 | `arr <sonarr> add [query]` | Add a Series. See [Adding Titles](#adding-titles). |
 | `arr <radarr> add [query]` | Add a Movie. See [Adding Titles](#adding-titles). |
 | `arr config add` | Add an Instance to the config, after checking `arr` can reach it. |
@@ -203,6 +204,23 @@ arr sonarr list --json --monitored | jq '[.[] | select(.seasons > 5)]' | arr son
 `hunt` makes its Selection the same way and asks the App to Hunt each Title, as its own search button does: one command per Series in Sonarr, one for all the Movies in Radarr. Each Title's Hunt counts against your indexers' API limits, so a Hunt over more than 25 Titles is refused unless you pass `--max <n>` or `--all`; `--dry-run` previews it anyway. Its HUNT column (`hunt` in `--json`) says whether the App took each one. If some failed, `hunt` still tries the rest, names the failures on stderr, and exits 1.
 
 `remove` makes its Selection the same way and Removes it from the Library in one request to the App. The Titles' files stay on disk unless you pass `--delete-files`, which deletes them too and can't be undone. In a terminal, `remove` asks whether to keep the files or delete them, starting on Cancel, and deleting asks once more, starting on No, so pressing Return through every prompt removes nothing. `--exclude` adds an Import List Exclusion for each Title, so a Trakt list or Plex watchlist doesn't quietly add it back. Its ON DISK column (`filesDeleted` in `--json`) says what happened to the files, and `excluded` in `--json` says whether the Title was excluded. Removing doesn't cancel a Title's Downloads that are still in the Queue, so `remove` warns about them before it asks, and on stderr with `--yes` or `--dry-run`.
+
+### Choosing a Release
+
+```sh
+arr radarr releases heat --sort size                 # every Release the indexers offer, largest first
+arr sonarr releases severance S02E07                 # one episode; S02 or --season 2 for a whole season
+arr radarr grab heat                                 # pick one and Grab it
+arr radarr releases heat --json | jq '[.[] | select(.quality == "Bluray-1080p")][0]' | arr radarr grab -
+```
+
+`hunt` lets the App pick the best Release. `releases` and `grab` let you pick it yourself, as the App's interactive search does. The App searches its indexers live, so it can take a while: arr shows a spinner and gives up after 2 minutes, or what `--timeout` says. Sonarr can't search a whole Series, so name a season or an episode. In a terminal, arr asks for them when you leave them out.
+
+`releases` shows each Release's name, quality, size, age, indexer and custom format score, and seeders when it is a torrent, in the App's order. A Release the App would not grab itself is dimmed, with the App's reasons under it, such as `✗ Sample`.
+
+`grab` shows the same Releases in a picker, opening in the order `--sort` and `--reverse` give. Press `s` to sort by size (largest first), `a` by age (newest first) and `o` for the App's order again; the same key twice reverses it. `/` filters by name, as in `/remux`, and Esc clears the filter. Return grabs the Release under the cursor, and Esc backs out. Picking a Release the App rejected asks once more, starting on No, so pressing Return straight through grabs nothing.
+
+From a script, pipe one Release from `releases --json` into `grab -`. It grabs a Release the App allows straight away, and one it rejected only with `--yes`. The App keeps its search results for a short while only, so grab soon after searching. Once it has dropped them, run `releases` again.
 
 ### In scripts
 

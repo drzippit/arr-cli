@@ -110,6 +110,7 @@ func newReleasesCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			if len(recs) == 0 {
 				fmt.Fprintf(cmd.ErrOrStderr(), "arr: no Releases found for %s\n", target.describe())
 			}
+			sortReleases(recs, search.sort, search.reverse)
 			return renderReleases(cmd.OutOrStdout(), recs, flags.json)
 		},
 	}
@@ -299,8 +300,8 @@ func oneTitle(cmd *cobra.Command, inst config.Instance, titles []libraryRecord, 
 }
 
 // searchReleases asks inst's indexers, through its App, for the Releases of
-// target, and gives them in the order search asks for. It waits up to
-// search's timeout, with a spinner when stderr is a terminal.
+// target, and gives them in the App's order. It waits up to search's
+// timeout, with a spinner when stderr is a terminal.
 func searchReleases(cmd *cobra.Command, inst config.Instance, client *arrapi.Client, target releaseTarget, search releaseSearch) ([]releaseRecord, error) {
 	ctx, cancel := context.WithTimeout(cmd.Context(), search.timeout)
 	defer cancel()
@@ -328,7 +329,6 @@ func searchReleases(cmd *cobra.Command, inst config.Instance, client *arrapi.Cli
 	for i, r := range found {
 		recs[i] = target.record(inst, r)
 	}
-	sortReleases(recs, search.sort, search.reverse)
 	return recs, nil
 }
 
@@ -368,28 +368,14 @@ func (t releaseTarget) record(inst config.Instance, r arrapi.Release) releaseRec
 	}
 }
 
-// sortReleases puts recs in the order by names, one of releaseSorts, and
-// reverses it when reverse is set. The App's order is the order recs come in.
+// sortReleases puts recs, in the App's order, in the order by (one of
+// releaseSorts) and reverse ask for.
 func sortReleases(recs []releaseRecord, by string, reverse bool) {
-	switch by {
-	case "size":
-		slices.SortStableFunc(recs, func(a, b releaseRecord) int { return compareInt64(b.Size, a.Size) })
-	case "age":
-		slices.SortStableFunc(recs, func(a, b releaseRecord) int { return b.PublishDate.Compare(a.PublishDate) })
+	sorted := make([]releaseRecord, len(recs))
+	for i, j := range releaseOrder(recs, by, reverse) {
+		sorted[i] = recs[j]
 	}
-	if reverse {
-		slices.Reverse(recs)
-	}
-}
-
-func compareInt64(a, b int64) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
+	copy(recs, sorted)
 }
 
 // releaseHeader gives the columns of a Release table; SEEDERS only when a
