@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -98,12 +99,14 @@ func (m *releasePickerModel) refresh() {
 	}
 	order := releaseOrder(m.recs, m.by, m.reverse)
 	query := strings.ToLower(strings.TrimSpace(m.filter.Value()))
-	m.view = m.view[:0]
+	// A new slice, since copies of the model share the old one.
+	view := make([]int, 0, len(order))
 	for _, i := range order {
 		if query == "" || strings.Contains(strings.ToLower(m.recs[i].Release), query) {
-			m.view = append(m.view, i)
+			view = append(view, i)
 		}
 	}
+	m.view = view
 	m.cursor = max(0, slices.Index(m.view, current))
 	m.scroll()
 }
@@ -118,7 +121,7 @@ func releaseOrder(recs []releaseRecord, by string, reverse bool) []int {
 	}
 	switch by {
 	case "size":
-		slices.SortStableFunc(order, func(a, b int) int { return compareInt64(recs[b].Size, recs[a].Size) })
+		slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(recs[b].Size, recs[a].Size) })
 	case "age":
 		slices.SortStableFunc(order, func(a, b int) int { return recs[b].PublishDate.Compare(recs[a].PublishDate) })
 	}

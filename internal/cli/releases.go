@@ -378,16 +378,6 @@ func sortReleases(recs []releaseRecord, by string, reverse bool) {
 	copy(recs, sorted)
 }
 
-func compareInt64(a, b int64) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
-}
-
 // releaseHeader gives the columns of a Release table; SEEDERS only when a
 // Release is a torrent.
 func releaseHeader(withSeeders bool) []string {
