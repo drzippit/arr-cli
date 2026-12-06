@@ -140,6 +140,23 @@ func episodeUsage(app config.App) string {
 	return ""
 }
 
+// titleNoun names app's Titles in the plural: Series or Movies.
+func titleNoun(app config.App) string {
+	if app == config.Sonarr {
+		return "Series"
+	}
+	return "Movies"
+}
+
+// episodesKeepTheirs tells, for app's Instances, that monitoring a Series
+// leaves its episodes' own setting alone; Movies have no episodes.
+func episodesKeepTheirs(app config.App) string {
+	if app == config.Sonarr {
+		return "; episodes keep their own setting"
+	}
+	return ""
+}
+
 // releaseSubject says what app's Releases are searched for.
 func releaseSubject(app config.App) string {
 	if app == config.Sonarr {

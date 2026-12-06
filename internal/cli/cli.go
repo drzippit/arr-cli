@@ -89,7 +89,7 @@ func newRootCmd(stdout, stderr io.Writer, args []string) (*cobra.Command, error)
 	src := &instanceSource{path: config.Path()}
 	root.AddCommand(newStatusCmd(src.all, flags))
 	root.AddCommand(newQueueCmd(src.all, true, flags))
-	root.AddCommand(newCalendarCmd(src.mediaApps, flags))
+	root.AddCommand(newCalendarCmd(src.mediaApps, "", flags))
 	root.AddCommand(newListCmd(src.mediaApps, flags))
 	root.AddCommand(newHistoryCmd(src.downloadClients, flags))
 	root.AddCommand(newConfigCmd(src, flags))
@@ -212,7 +212,7 @@ func newInstanceCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 		cmd.AddCommand(newHistoryCmd(only, flags))
 	}
 	if inst.App.Kind() == config.MediaApp {
-		cmd.AddCommand(newCalendarCmd(only, flags))
+		cmd.AddCommand(newCalendarCmd(only, inst.App, flags))
 		cmd.AddCommand(newListCmd(only, flags))
 		cmd.AddCommand(newSearchCmd(inst, flags))
 		cmd.AddCommand(newEditCmd(inst, flags))
