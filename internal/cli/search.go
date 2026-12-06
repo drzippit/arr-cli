@@ -30,7 +30,7 @@ type candidateRecord struct {
 func newSearchCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	return &cobra.Command{
 		Use:   "search query",
-		Short: "Find Series or Movies that could be added to this Instance",
+		Short: "Find " + titleNoun(inst.App) + " that could be added to this Instance",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			recs, err := fetchCandidates(cmd.Context(), inst, strings.Join(args, " "))

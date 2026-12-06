@@ -91,7 +91,7 @@ func newEditCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	}
 	filter.addFlags(cmd)
 	guard.addFlags(cmd)
-	cmd.Flags().BoolVar(&setMonitored, "set-monitored", false, "monitor (true) or unmonitor (false) the Selection; episodes keep their own setting")
+	cmd.Flags().BoolVar(&setMonitored, "set-monitored", false, "monitor (true) or unmonitor (false) the Selection"+episodesKeepTheirs(inst.App))
 	cmd.Flags().StringVar(&setQuality, "set-quality", "", "give the Selection this quality profile, by name")
 	return cmd
 }

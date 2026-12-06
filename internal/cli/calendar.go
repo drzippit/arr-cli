@@ -53,13 +53,14 @@ var releaseKinds = []struct {
 
 // newCalendarCmd builds a calendar command for the Instances that instances
 // returns: one for `arr <instance> calendar`, or all of them for
-// `arr calendar`.
-func newCalendarCmd(instances func() ([]config.Instance, error), flags *globalFlags) *cobra.Command {
+// `arr calendar`. app is the one Instance's App, whose Titles the help speaks
+// of, or "" for all of them.
+func newCalendarCmd(instances func() ([]config.Instance, error), app config.App, flags *globalFlags) *cobra.Command {
 	var month string
 	var list, unmonitored bool
 	cmd := &cobra.Command{
 		Use:   "calendar",
-		Short: "Show the episodes and Movie releases due in one calendar month",
+		Short: "Show the " + calendarSubject(app) + " due in one calendar month",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			first, err := parseMonth(month, now())
@@ -81,10 +82,34 @@ func newCalendarCmd(instances func() ([]config.Instance, error), flags *globalFl
 			return reportFailures(cmd.ErrOrStderr(), failures)
 		},
 	}
-	cmd.Flags().BoolVar(&unmonitored, "unmonitored", false, "include unmonitored episodes and Movies")
+	cmd.Flags().BoolVar(&unmonitored, "unmonitored", false, "include unmonitored "+calendarUnmonitored(app))
 	cmd.Flags().StringVar(&month, "month", "", "month to show: YYYY-MM, next or prev (default: this month)")
 	cmd.Flags().BoolVar(&list, "list", false, "show a list grouped by date instead of a month grid")
 	return cmd
+}
+
+// calendarSubject says what a calendar of app's Instances shows, or of every
+// Media App's when app is "".
+func calendarSubject(app config.App) string {
+	switch app {
+	case config.Sonarr:
+		return "episodes"
+	case config.Radarr:
+		return "Movie releases"
+	}
+	return "episodes and Movie releases"
+}
+
+// calendarUnmonitored says what --unmonitored adds to a calendar of app's
+// Instances, or of every Media App's when app is "".
+func calendarUnmonitored(app config.App) string {
+	switch app {
+	case config.Sonarr:
+		return "episodes"
+	case config.Radarr:
+		return "Movies"
+	}
+	return "episodes and Movies"
 }
 
 // parseMonth returns midnight on the first day of the month that arg names,
