@@ -146,27 +146,6 @@ func TestRemoveRefusesAnUnguardedSelectionBeforeSendingAnything(t *testing.T) {
 	}
 }
 
-func TestRemoveInATerminalAsksFirst(t *testing.T) {
-	for _, answer := range []bool{true, false} {
-		srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
-		useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
-		var asked string
-		cli.SetConfirm(t, func(q string) (bool, error) { asked = q; return answer, nil })
-
-		_, stderr, code := run(t, "radarr", "remove", "--monitored")
-
-		if asked != "Remove 2 Movies from radarr, keeping their files?" {
-			t.Errorf("asked %q", asked)
-		}
-		if answer && (code != 0 || len(*removes) != 1) {
-			t.Errorf("yes: exit code %d, %d removes, stderr %s", code, len(*removes), stderr)
-		}
-		if !answer && (code != 1 || len(*removes) != 0 || !strings.Contains(stderr, "cancelled")) {
-			t.Errorf("no: exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
-		}
-	}
-}
-
 func TestRemoveRefusesRadarrOlderThanSupported(t *testing.T) {
 	srv, removes := fakeMediaAppForRemove(t, "radarr", runningVersion("Radarr", "4.7.5.7809", recordedHandler(t, "radarr")))
 	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
@@ -219,19 +198,6 @@ func TestRemoveExcludesMoviesWithRadarrsOwnField(t *testing.T) {
 	}
 }
 
-func TestRemoveInATerminalNamesDeletingAndExcludingInItsQuestion(t *testing.T) {
-	srv, _ := fakeMediaAppForRemove(t, "radarr", nil)
-	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
-	var asked string
-	cli.SetConfirm(t, func(q string) (bool, error) { asked = q; return false, nil })
-
-	run(t, "radarr", "remove", "--monitored", "--delete-files", "--exclude")
-
-	if asked != "Remove 2 Movies from radarr, delete their files (8.0 GiB) and exclude them from import lists?" {
-		t.Errorf("asked %q", asked)
-	}
-}
-
 func TestRemoveWithNoQueryInATerminalPicksFromTheWholeLibraryWithNothingTicked(t *testing.T) {
 	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
 	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
@@ -241,7 +207,7 @@ func TestRemoveWithNoQueryInATerminalPicksFromTheWholeLibraryWithNothingTicked(t
 		shown, startTicked = options, ticked
 		return []int{slices.IndexFunc(options, func(o string) bool { return strings.Contains(o, "The Matrix") })}, nil
 	})
-	cli.SetConfirm(t, func(string) (bool, error) { return true, nil })
+	answerRemovePrompts(t, func(int) int { return 0 }, false)
 
 	_, stderr, code := run(t, "radarr", "remove")
 
@@ -291,5 +257,112 @@ func TestRemoveWithNoQueryStillNeedsAllFromAScript(t *testing.T) {
 		if code != 1 || len(*removes) != 0 || !strings.Contains(stderr, "pass --all") {
 			t.Errorf("%s: exit code %d, %d removes, stderr %q", flag, code, len(*removes), stderr)
 		}
+	}
+}
+
+// removePrompts records what remove asked at the terminal, answering with the
+// option chosen and the yes/no given.
+type removePrompts struct {
+	title    string
+	options  []string
+	selected int
+	question string
+}
+
+func answerRemovePrompts(t *testing.T, choose func(selected int) int, confirm bool) *removePrompts {
+	t.Helper()
+	p := &removePrompts{selected: -1}
+	cli.SetChooser(t, func(title string, options []string, selected int) (int, error) {
+		p.title, p.options, p.selected = title, options, selected
+		return choose(selected), nil
+	})
+	cli.SetConfirm(t, func(q string) (bool, error) { p.question = q; return confirm, nil })
+	return p
+}
+
+func TestRemoveInATerminalAsksWhetherToKeepOrDeleteTheFiles(t *testing.T) {
+	cases := []struct {
+		name        string
+		choose      int
+		confirm     bool
+		wantRemoves int
+		wantDelete  bool
+		wantAsked   bool
+	}{
+		{"keep files", 0, false, 1, false, false},
+		{"delete files, confirmed", 1, true, 1, true, true},
+		{"delete files, then no", 1, false, 0, false, true},
+		{"cancel", 2, true, 0, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+			useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+			p := answerRemovePrompts(t, func(int) int { return c.choose }, c.confirm)
+			cli.SetPicker(t, func(_ string, options []string, _ bool) ([]int, error) { return []int{0, 1}, nil })
+
+			_, stderr, code := run(t, "radarr", "remove", "--monitored")
+
+			if p.title != "Remove 2 Movies from radarr?" {
+				t.Errorf("asked %q", p.title)
+			}
+			wantOptions := []string{"Remove, keep files on disk", "Remove and delete files on disk (8.0 GiB)", "Cancel"}
+			if !slices.Equal(p.options, wantOptions) || p.selected != 2 {
+				t.Errorf("options %q starting on %d, want %q starting on Cancel", p.options, p.selected, wantOptions)
+			}
+			if asked := p.question != ""; asked != c.wantAsked {
+				t.Errorf("asked a second time: %v (%q), want %v", asked, p.question, c.wantAsked)
+			} else if asked && p.question != "This deletes 8.0 GiB from disk and cannot be undone. Delete?" {
+				t.Errorf("second question %q", p.question)
+			}
+			if len(*removes) != c.wantRemoves {
+				t.Fatalf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
+			}
+			if c.wantRemoves == 0 && (code != 1 || !strings.Contains(stderr, "cancelled")) {
+				t.Errorf("want cancelled, got exit code %d, stderr %q", code, stderr)
+			}
+			if c.wantRemoves == 1 && (code != 0 || *(*removes)[0].DeleteFiles != c.wantDelete) {
+				t.Errorf("exit code %d, deleteFiles %v, want %v", code, *(*removes)[0].DeleteFiles, c.wantDelete)
+			}
+		})
+	}
+}
+
+func TestRemovePressingReturnThroughEveryPromptCancels(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	answerRemovePrompts(t, func(selected int) int { return selected }, false)
+
+	_, stderr, code := run(t, "radarr", "remove", "matrix")
+
+	if code != 1 || len(*removes) != 0 || !strings.Contains(stderr, "cancelled") {
+		t.Errorf("exit code %d, %d removes, stderr %q", code, len(*removes), stderr)
+	}
+}
+
+func TestRemoveWithDeleteFilesInATerminalGoesStraightToTheSecondConfirm(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	p := answerRemovePrompts(t, func(int) int { t.Error("asked to choose"); return 2 }, true)
+
+	_, stderr, code := run(t, "radarr", "remove", "matrix", "--delete-files", "--exclude")
+
+	if code != 0 || len(*removes) != 1 || !*(*removes)[0].DeleteFiles || !*(*removes)[0].AddImportExclusion {
+		t.Fatalf("exit code %d, removes %+v, stderr %q", code, *removes, stderr)
+	}
+	if p.question != "This deletes 8.0 GiB from disk and cannot be undone. Remove 1 Movie from radarr, delete its files and exclude it from import lists?" {
+		t.Errorf("asked %q", p.question)
+	}
+}
+
+func TestRemoveInATerminalNamesTheExclusionInItsQuestion(t *testing.T) {
+	srv, _ := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	p := answerRemovePrompts(t, func(int) int { return 2 }, false)
+
+	run(t, "radarr", "remove", "matrix", "--exclude")
+
+	if p.title != "Remove 1 Movie from radarr and exclude it from import lists?" {
+		t.Errorf("asked %q", p.title)
 	}
 }

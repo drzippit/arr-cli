@@ -200,7 +200,7 @@ arr sonarr list --json --monitored | jq '[.[] | select(.seasons > 5)]' | arr son
 
 `hunt` makes its Selection the same way and asks the App to Hunt each Title, as its own search button does: one command per Series in Sonarr, one for all the Movies in Radarr. Each Title's Hunt counts against your indexers' API limits, so a Hunt over more than 25 Titles is refused unless you pass `--max <n>` or `--all`; `--dry-run` previews it anyway. Its HUNT column (`hunt` in `--json`) says whether the App took each one. If some failed, `hunt` still tries the rest, names the failures on stderr, and exits 1.
 
-`remove` makes its Selection the same way and Removes it from the Library in one request to the App. The Titles' files stay on disk unless you pass `--delete-files`, which deletes them too and can't be undone. `--exclude` adds an Import List Exclusion for each Title, so a Trakt list or Plex watchlist doesn't quietly add it back. Its ON DISK column (`filesDeleted` in `--json`) says what happened to the files, and `excluded` in `--json` says whether the Title was excluded.
+`remove` makes its Selection the same way and Removes it from the Library in one request to the App. The Titles' files stay on disk unless you pass `--delete-files`, which deletes them too and can't be undone. In a terminal, `remove` asks whether to keep the files or delete them, starting on Cancel, and deleting asks once more, starting on No, so pressing Return through every prompt removes nothing. `--exclude` adds an Import List Exclusion for each Title, so a Trakt list or Plex watchlist doesn't quietly add it back. Its ON DISK column (`filesDeleted` in `--json`) says what happened to the files, and `excluded` in `--json` says whether the Title was excluded.
 
 ### In scripts
 
