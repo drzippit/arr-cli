@@ -1,7 +1,8 @@
 # `make hooks` turns on the git hooks in .githooks for this clone; see
 # docs/agents/branching.md. `make dist` builds the release archives;
 # .github/workflows/release.yml runs it for each v* tag. `make integration` runs arr against real Sonarr and
-# Radarr in Docker; see docs/integration-tests.md. A plain `go test ./...`
+# Radarr in Docker, and integration-up, integration-env and integration-down
+# leave them running for trying arr by hand; see docs/integration-tests.md. A plain `go test ./...`
 # never runs those.
 
 .PHONY: hooks
@@ -34,6 +35,28 @@ integration:
 	trap 'exit 130' INT TERM; \
 	$(COMPOSE) up --detach --wait --wait-timeout 300 && \
 	go test -tags integration -count=1 -run '^TestIntegration' $(TESTFLAGS) ./...
+
+# The config that points arr at the test Instances, for trying it by hand.
+IT_CONFIG = $(CURDIR)/integration/arr-config.toml
+
+.PHONY: integration-up integration-down integration-env
+# Start the test Instances and leave them running, for trying arr by hand:
+#   make integration-up, then eval "$$(make -s integration-env)" (bash, zsh)
+#   or make -s integration-env | source (fish).
+integration-up:
+	@$(COMPOSE) up --detach --wait --wait-timeout 300
+
+# Stop and remove the test Instances integration-up started.
+integration-down:
+	@$(COMPOSE) down --volumes --remove-orphans --timeout 5
+
+# Write a config naming the test Instances sonarr, radarr and sab, and print
+# the shell exports that point arr and the integration tests at them.
+integration-env:
+	@printf '[[instance]]\nname = "sonarr"\napp = "sonarr"\nurl = "%s"\napi_key = "%s"\n\n[[instance]]\nname = "radarr"\napp = "radarr"\nurl = "%s"\napi_key = "%s"\n\n[[instance]]\nname = "sab"\napp = "sabnzbd"\nurl = "%s"\napi_key = "%s"\n' \
+		'$(ARR_IT_SONARR_URL)' '$(ARR_IT_SONARR_API_KEY)' '$(ARR_IT_RADARR_URL)' '$(ARR_IT_RADARR_API_KEY)' '$(ARR_IT_SABNZBD_URL)' '$(ARR_IT_SABNZBD_API_KEY)' > '$(IT_CONFIG)'
+	@$(foreach v,ARR_IT_SONARR_URL ARR_IT_RADARR_URL ARR_IT_SABNZBD_URL ARR_IT_SONARR_API_KEY ARR_IT_RADARR_API_KEY ARR_IT_SABNZBD_API_KEY,printf 'export %s=%s\n' '$(v)' '$($(v))';)
+	@printf 'export ARR_CLI_CONFIG=%s\n' '$(IT_CONFIG)'
 
 # The platforms a release is built for, as GOOS/GOARCH.
 PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
