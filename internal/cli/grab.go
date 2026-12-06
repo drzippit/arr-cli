@@ -16,8 +16,9 @@ import (
 )
 
 // newGrabCmd builds `arr <instance> grab`, which asks a Media App to
-// download one Release chosen by hand: `grab -` takes it from releases
-// --json on stdin.
+// download one Release chosen by hand: in a terminal from a picker of the
+// Releases for one Title, and from a script as `grab -`, taking it from
+// releases --json on stdin.
 func newGrabCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	var (
 		search releaseSearch
@@ -29,8 +30,7 @@ func newGrabCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 || args[0] != "-" {
-				return fmt.Errorf("pipe one Release from arr %s releases %s --json into arr %s grab -",
-					inst.Name, strings.Join(args, " "), inst.Name)
+				return grabPicked(cmd, inst, args, search, yes, flags)
 			}
 			rec, err := readRelease(cmd.InOrStdin(), inst)
 			if err != nil {
@@ -52,6 +52,59 @@ func newGrabCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	search.addFlags(cmd)
 	cmd.Flags().BoolVar(&yes, "yes", false, "grab a Release the App rejected without asking")
 	return cmd
+}
+
+// grabPicked searches the Releases of what args name, as releases does, lets
+// the person at the terminal pick one, and grabs it. A Release the App
+// rejected is grabbed only after a second yes, unless --yes was given.
+func grabPicked(cmd *cobra.Command, inst config.Instance, args []string, search releaseSearch, yes bool, flags *globalFlags) error {
+	pick := newReleasePicker(cmd.InOrStdin(), cmd.OutOrStdout())
+	if pick == nil {
+		return fmt.Errorf("grab picks a Release in a terminal; from a script, pipe one Release from arr %s releases %s --json into arr %s grab -",
+			inst.Name, strings.Join(args, " "), inst.Name)
+	}
+	if err := search.check(); err != nil {
+		return err
+	}
+	client, err := newMediaAppClient(inst)
+	if err != nil {
+		return err
+	}
+	ctx := cmd.Context()
+	if err := requireSupportedVersion(ctx, inst, client); err != nil {
+		return err
+	}
+	target, err := releaseTargetFor(cmd, inst, client, args, search)
+	if err != nil {
+		return err
+	}
+	recs, err := searchReleases(cmd, inst, client, target, search)
+	if err != nil {
+		return err
+	}
+	if len(recs) == 0 {
+		fmt.Fprintf(cmd.ErrOrStderr(), "arr: no Releases found for %s; nothing grabbed\n", target.describe())
+		return nil
+	}
+	i, err := pick(fmt.Sprintf("Grab which Release of %s?", target.describe()), recs, search.sort, search.reverse)
+	if err != nil {
+		return err
+	}
+	rec := recs[i]
+	if rec.Rejected && !yes {
+		ask := newConfirmer(cmd.InOrStdin(), cmd.OutOrStdout())
+		if ask == nil {
+			return fmt.Errorf("%s rejected this Release: %s; pass --yes to grab it anyway", inst.Name, strings.Join(rec.Rejections, "; "))
+		}
+		ok, err := ask(fmt.Sprintf("%s rejected %s: %s. Grab it anyway?", inst.Name, rec.Release, strings.Join(rec.Rejections, "; ")))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errCancelled
+		}
+	}
+	return grab(cmd, inst, client, rec, search, flags)
 }
 
 // grab asks inst's App to download rec, then shows it and says it is in the

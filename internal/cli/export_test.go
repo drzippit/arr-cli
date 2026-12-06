@@ -55,6 +55,9 @@ func SetWatchFrames(t testing.TB, frames int) {
 	t.Cleanup(func() { watchFrames, watchWait = prevFrames, prevWait })
 }
 
+// ErrCancelled is what a prompt returns when the person backs out of it.
+var ErrCancelled = errCancelled
+
 // SetConfirm makes the CLI act as if it runs in a terminal, calling confirm
 // whenever it would ask a yes/no question, until t ends.
 func SetConfirm(t testing.TB, confirm func(question string) (bool, error)) {
@@ -76,4 +79,22 @@ func SetPicker(t testing.TB, pick func(title string, options []string, ticked bo
 	prev := newPicker
 	newPicker = func(io.Reader, io.Writer) picker { return pick }
 	t.Cleanup(func() { newPicker = prev })
+}
+
+// SetReleasePicker makes the CLI act as if it runs in a terminal, calling
+// pick whenever it would let the person pick a Release, until t ends. pick
+// gets the Releases' names in the App's order and the order the picker
+// opens in, and returns the index of the one picked.
+func SetReleasePicker(t testing.TB, pick func(title string, names []string, by string, reverse bool) (int, error)) {
+	prev := newReleasePicker
+	newReleasePicker = func(io.Reader, io.Writer) releasePicker {
+		return func(title string, recs []releaseRecord, by string, reverse bool) (int, error) {
+			names := make([]string, len(recs))
+			for i, r := range recs {
+				names[i] = r.Release
+			}
+			return pick(title, names, by, reverse)
+		}
+	}
+	t.Cleanup(func() { newReleasePicker = prev })
 }
