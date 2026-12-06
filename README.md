@@ -179,6 +179,7 @@ arr sonarr edit --missing --status ended --set-monitored=false
 arr radarr edit --quality HD-1080p --set-quality Ultra-HD --dry-run
 arr radarr hunt --missing                          # look for Releases of every Missing Movie
 arr radarr remove --unmonitored --status released  # take unmonitored Movies out of the Library
+arr sonarr remove                                  # tick the Series to remove from the whole Library
 ```
 
 `edit` makes its Selection with the same query and filters as `list`, and changes it in one request to the App. `--set-monitored` sets only the Series' or Movie's own flag; a Series' episodes keep theirs. Then it prints each Title with what changed.
@@ -186,7 +187,7 @@ arr radarr remove --unmonitored --status released  # take unmonitored Movies out
 `edit`, `hunt` and `remove` guard against changing more than you meant to (see [ADR 0006](docs/adr/0006-bulk-commands-guard-their-selection.md)):
 
 - In a terminal they first list the Titles they matched, all ticked, so you can untick any to leave out, then say what they will do and ask. From a script they refuse unless you pass `--yes`, or `--dry-run`, which shows the plan and changes nothing.
-- With no query and no filter they would act on the whole Library, so you have to pass `--all` for that.
+- With no query and no filter they would act on the whole Library, so you have to pass `--all` for that. `remove` is the exception in a terminal: with no query it shows the whole Library with nothing ticked, so you tick each Title to remove. Its picker shows each Title's size on disk.
 - They work on one named Instance at a time, and refuse a Sonarr or Radarr older than arr supports.
 
 When nothing matches, it says so, changes nothing, and exits 0.

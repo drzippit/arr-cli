@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,5 +229,67 @@ func TestRemoveInATerminalNamesDeletingAndExcludingInItsQuestion(t *testing.T) {
 
 	if asked != "Remove 2 Movies from radarr, delete their files (8.0 GiB) and exclude them from import lists?" {
 		t.Errorf("asked %q", asked)
+	}
+}
+
+func TestRemoveWithNoQueryInATerminalPicksFromTheWholeLibraryWithNothingTicked(t *testing.T) {
+	srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	var shown []string
+	var startTicked bool
+	cli.SetPicker(t, func(_ string, options []string, ticked bool) ([]int, error) {
+		shown, startTicked = options, ticked
+		return []int{slices.IndexFunc(options, func(o string) bool { return strings.Contains(o, "The Matrix") })}, nil
+	})
+	cli.SetConfirm(t, func(string) (bool, error) { return true, nil })
+
+	_, stderr, code := run(t, "radarr", "remove")
+
+	if code != 0 {
+		t.Fatalf("exit code %d, stderr: %s", code, stderr)
+	}
+	if len(shown) != 3 || startTicked {
+		t.Errorf("want all 3 Movies shown with none ticked, got %q, ticked %v", shown, startTicked)
+	}
+	if len(*removes) != 1 || len((*removes)[0].MovieIDs) != 1 || (*removes)[0].MovieIDs[0] != 2 {
+		t.Errorf("want only The Matrix (2) removed, got %+v", *removes)
+	}
+}
+
+func TestRemovePickerShowsEachTitlesSizeOnDisk(t *testing.T) {
+	srv, _ := fakeMediaAppForRemove(t, "radarr", nil)
+	useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+	var shown []string
+	var startTicked bool
+	cli.SetPicker(t, func(_ string, options []string, ticked bool) ([]int, error) {
+		shown, startTicked = options, ticked
+		return nil, nil
+	})
+
+	_, stderr, code := run(t, "radarr", "remove", "--monitored")
+
+	if code != 0 || !strings.Contains(stderr, "nothing picked; nothing removed") {
+		t.Fatalf("exit code %d, stderr: %s", code, stderr)
+	}
+	if !startTicked {
+		t.Error("with a filter, the picker should start with every match ticked")
+	}
+	want := []string{"Good Will Hunting (1997) · no files", "The Matrix (1999) · 8.0 GiB"}
+	if !slices.Equal(shown, want) {
+		t.Errorf("shown %q, want %q", shown, want)
+	}
+}
+
+func TestRemoveWithNoQueryStillNeedsAllFromAScript(t *testing.T) {
+	for _, flag := range []string{"--yes", "--dry-run"} {
+		srv, removes := fakeMediaAppForRemove(t, "radarr", nil)
+		useConfig(t, instanceDef{"radarr", "radarr", srv.URL, testAPIKey})
+		cli.SetPicker(t, func(string, []string, bool) ([]int, error) { t.Errorf("picker shown with %s", flag); return nil, nil })
+
+		_, stderr, code := run(t, "radarr", "remove", flag)
+
+		if code != 1 || len(*removes) != 0 || !strings.Contains(stderr, "pass --all") {
+			t.Errorf("%s: exit code %d, %d removes, stderr %q", flag, code, len(*removes), stderr)
+		}
 	}
 }

@@ -38,7 +38,16 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 			ctx, w := cmd.Context(), cmd.OutOrStdout()
 			titles, err := guard.settle(cmd, inst, sel.titles, bulkAction{
 				verb: "remove", done: "removed",
-				pickTitle: "Which to remove? All are ticked; untick any to keep",
+				pickTitle:     "Which to remove? All are ticked; untick any to keep",
+				pickNoneTitle: "Which to remove? Tick each one to remove",
+				unticked:      sel.unchosen,
+				option: func(r libraryRecord) string {
+					size := "no files"
+					if r.SizeOnDisk > 0 {
+						size = formatSize(r.SizeOnDisk)
+					}
+					return r.displayTitle() + " · " + size
+				},
 				question: func(titles []libraryRecord) string {
 					return removeQuestion(inst, len(titles), removal, sizeOnDisk(titles))
 				},
@@ -62,6 +71,7 @@ func newRemoveCmd(inst config.Instance, flags *globalFlags) *cobra.Command {
 	}
 	filter.addFlags(cmd)
 	guard.addFlags(cmd)
+	guard.handPicked = true
 	cmd.Flags().BoolVar(&removal.DeleteFiles, "delete-files", false, "delete the Titles' files from disk too")
 	cmd.Flags().BoolVar(&removal.Exclude, "exclude", false, "add an Import List Exclusion for each Title, so import lists do not add it again")
 	return cmd
